@@ -4,13 +4,22 @@ import cs214.webapp.UserId
 import java.util.Date
 
 
-
-enum Event:
+enum InGameEvent:
     case CodeLineSubmit(line: String)
     case ChallengeAttempt(target: UserId, msgId: Int, msgLine: String)
     case ChallengeResponse(challengeId: Int, responseId: Int)
+
+enum MainMenuEvent:
     case StartGame
+    case ChangeReadyStatus(ready: Boolean)
+
+enum GameOverEvent:
     case PlayAgain
+
+enum Event:
+    case MainMenu(ev: MainMenuEvent)
+    case InGame(ev: InGameEvent)
+    case GameOver(ev: GameOverEvent)
 
 case class Challenge(
     timeDue: Date
@@ -30,14 +39,14 @@ case class GlobalData(
 )
 
 enum PhaseView:
-    case MainMenu
+    case MainMenu(ready: Map[UserId, Boolean])
     case InGame(playerData: PlayerData, globalData: GlobalData)
     case GameOver(winner: UserId, scores: Map[UserId, Int])
     
 
 
 enum Phase:
-    case MainMenu
+    case MainMenu(ready: Map[UserId, Boolean])
     case InGame(playerData: Map[UserId, PlayerData], globalData: GlobalData)
     case GameOver(winner: UserId, scores: Map[UserId, Int])
 
