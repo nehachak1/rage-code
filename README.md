@@ -1,6 +1,48 @@
 # ul2026app111
 
+## Proposal
 
+### General idea
+
+The basic idea is a real-time multiplayer typing game where players (2-4) race to transcribe code excerpts while actively slowing down their opponent’s progress through disruptive messaging. This interaction is manifested through a side-panel chat feed where incoming messages trigger a strict countdown timer, forcing the targeted player to choose a reply within seconds, otherwise their typed code gets deleted. 
+
+The core gameplay loop revolves around rapidly typing syntax-heavy code snippets while juggling urgent side-chat responses to protect progress. We will use standard programming language excerpts as the base text, paired with custom disruption mechanics that wipe out opponents who fail to reply in time. 
+
+Throughout the match, a live progress tracker monitors their standing and strategically identifies who is in the lead. To balance different typing speeds and introduce player interaction, competitors can target an opponent and send them disruptive messages.
+
+
+### User stories
+
+1) As a player, when in a match, I want to type my code as fast and as correct as possible.
+1) As a player who types slowly, I try to sabotage my enemies, preferably the ones with the most progress, by sending them messages that can delete part of their code.
+1) As a player who gets sabotaged I want to reply to the message before the time runs out to keep my code and continue to type as fast as possible.
+1) As a player I want to see what the progress is of other players so I can choose who to sabotage.
+
+
+### Requirements
+
+- There should be a partially transparent version of the code displayed in a textfield where users write their code.
+- Each unit of code is sent to the server for evaluation if it’s correct, the player progress is updated.
+- When one player finishes their code and the server verifies it, the game finishes with this player winning.
+- There should be a progress bar visible to all players with their corresponding progress.
+- When a player wants to sabotage another player, they click on a ‘messaging app’ icon which then opens.
+- In a ‘messaging app’ player selects a player who he wants to target and types a predefined randomly selected message which then sends this message to the targeted player.
+- When a player receives a message, a notification with the message content is shown as well as the timeframe of how fast the player has to respond.
+- When a player clicks on a received message, it opens the ‘messaging app’ where the player has to select a correct response to the message (i.e. Question: When are you going for lunch today? Answer: Are you crazy? I have so much work I might as well eat my keyboard). The selection is made via clicking the appropriate response from a list of options.
+- If a player correctly responds, they can continue where they left, if they didn't respond in time or correctly, they lose the most recent part of their code.
+
+
+### Roles
+
+1) **Jiri:** implementation of the backend - server-side game loop, web sockets, code validation, progress broadcasting, and reply timers.
+1) **Anja:** frontend core: split-screen UI, code editor with the transparent text, key-stroke validation and live progress bars.
+1) **Neha:** messaging and content: sabotage chat app, notifications popup, multiple-choice reply system and code snippet library (like choosing which code snippet we want to show).
+
+
+### Mock-ups
+
+**TODO**
+![](mockups/app.png)
 
 ## Getting started
 
