@@ -41,8 +41,9 @@ Throughout the match, a live progress tracker monitors their standing and strate
 
 ### Mock-ups
 
-**TODO**
-![](mockups/app.png)
+![](mockups/app1.png)
+![](mockups/app2.png)
+![](mockups/app3.png)
 
 ## Getting started
 
