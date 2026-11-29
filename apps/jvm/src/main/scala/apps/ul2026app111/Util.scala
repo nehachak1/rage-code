@@ -45,7 +45,7 @@ object CodeSnippetSelector:
   var lastText = -1
 
   def nextSnippet =
-    val selectedText = if textsNum == 1 then 1
+    val selectedText = if textsNum == 1 then 0
     else if lastText == -1 then Random.nextInt(textsNum)
     else (lastText + 1 + Random.nextInt(textsNum - 1)) % textsNum
 
