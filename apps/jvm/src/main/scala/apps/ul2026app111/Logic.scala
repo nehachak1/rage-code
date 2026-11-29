@@ -4,6 +4,7 @@ import cs214.webapp.server.{StateMachine}
 import cs214.webapp.*
 import scala.util.Try
 import scala.util.Success
+import java.util.Date
 import apps.ul2026app111.Phase
 import apps.ul2026app111.Phase.MainMenu
 class Logic extends StateMachine[Event, State, View] {
@@ -53,8 +54,33 @@ class Logic extends StateMachine[Event, State, View] {
             Seq(Action.Render(Phase.InGame(playerData = newPlayerData, globalData = newGlobalData)))
         else
           Seq()
-      case InGameEvent.ChallengeAttempt(target, msgId, msgLine) => ???
-      case InGameEvent.ChallengeResponse(challengeId, responseId) => ???
+      case InGameEvent.ChallengeAttempt(target, msgId, msgLine) =>
+        val options = List(
+          "Let us grab sandwiches at 12:30!",
+          "Are you crazy? I have so much work I might as well eat my keyboard.",
+          "I already ate breakfast, thanks."
+        )
+        val challenge = Challenge(
+          sender = userId,
+          target = target,
+          messageId = msgId,
+          message = msgLine,
+          options = options,
+          correctResponseId = 1,
+          timeDue = new Date(System.currentTimeMillis() + 10000)
+        )
+        val targetData = playerData(target)
+        val updatedPlayers = playerData + ((target, targetData.copy(challenges = challenge :: targetData.challenges)))
+        Seq(Action.Render(Phase.InGame(updatedPlayers, globalData)))
+      case InGameEvent.ChallengeResponse(challengeId, responseId) =>
+        val current = playerData(userId)
+        val challenge = current.challenges.find(_.messageId == challengeId)
+        val remaining = current.challenges.filterNot(_.messageId == challengeId)
+        val updatedData = challenge match
+          case Some(c) if c.correctResponseId == responseId => current.copy(challenges = remaining)
+          case Some(_) => current.copy(challenges = remaining, currentLine = math.max(0, current.currentLine - 1))
+          case None => current
+        Seq(Action.Render(Phase.InGame(playerData + ((userId, updatedData)), globalData)))
     }
   def processGameOverEvent(winner: UserId, scores: Map[UserId, Int], event: GameOverEvent, userId: UserId): Try[Seq[Action[State]]] =
     Try {

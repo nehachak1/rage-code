@@ -22,8 +22,13 @@ enum Event:
     case GameOver(ev: GameOverEvent)
 
 case class Challenge(
+    sender: UserId,
+    target: UserId,
+    messageId: Int,
+    message: String,
+    options: List[String],
+    correctResponseId: Int,
     timeDue: Date
-    // TODO challenge definition
 )
 
 case class PlayerData(

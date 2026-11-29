@@ -4,6 +4,7 @@ import cs214.webapp.*
 import ujson.Value
 import scala.util.Try
 import scala.util.Success
+import java.util.Date
 object Wire extends AppWire[Event, View] {
 
   override object eventFormat extends WireFormat[Event] {
@@ -16,6 +17,17 @@ object Wire extends AppWire[Event, View] {
           case "StartGame" => Event.MainMenu(MainMenuEvent.StartGame)
           case "ChangeReadyStatus" => Event.MainMenu(MainMenuEvent.ChangeReadyStatus(json("ready").bool))
           case "PlayAgain" => Event.GameOver(GameOverEvent.PlayAgain)
+          case "ChallengeAttempt" =>
+            Event.InGame(InGameEvent.ChallengeAttempt(
+              json("target").str,
+              json("messageId").num.toInt,
+              json("message").str
+            ))
+          case "ChallengeResponse" =>
+            Event.InGame(InGameEvent.ChallengeResponse(
+              json("challengeId").num.toInt,
+              json("responseId").num.toInt
+            ))
           case _ => ???
       }
 
@@ -32,8 +44,19 @@ object Wire extends AppWire[Event, View] {
           ev match
             case InGameEvent.CodeLineSubmit(line) =>
               ujson.Obj("eventType" -> "CodeLineSubmit", "line" -> line)
-            case InGameEvent.ChallengeAttempt(target, msgId, msgLine)   => ???
-            case InGameEvent.ChallengeResponse(challengeId, responseId) => ???
+            case InGameEvent.ChallengeAttempt(target, msgId, msgLine) =>
+              ujson.Obj(
+                "eventType" -> "ChallengeAttempt",
+                "target" -> target,
+                "messageId" -> msgId,
+                "message" -> msgLine
+              )
+            case InGameEvent.ChallengeResponse(challengeId, responseId) =>
+              ujson.Obj(
+                "eventType" -> "ChallengeResponse",
+                "challengeId" -> challengeId,
+                "responseId" -> responseId
+              )
 
         case Event.GameOver(ev) =>
           ev match
@@ -84,7 +107,27 @@ object Wire extends AppWire[Event, View] {
   }
 
   object challengeFormat extends WireFormat[Challenge] {
-    override def encode(t: Challenge): Value = ???
-    override def decode(json: Value): Try[Challenge] = ???
+    override def encode(t: Challenge): Value =
+      ujson.Obj(
+        "sender" -> t.sender,
+        "target" -> t.target,
+        "messageId" -> t.messageId,
+        "message" -> t.message,
+        "options" -> t.options,
+        "correctResponseId" -> t.correctResponseId,
+        "timeDue" -> t.timeDue.getTime
+      )
+    override def decode(json: Value): Try[Challenge] =
+      Try {
+        Challenge(
+          sender = json("sender").str,
+          target = json("target").str,
+          messageId = json("messageId").num.toInt,
+          message = json("message").str,
+          options = json("options").arr.map(_.str).toList,
+          correctResponseId = json("correctResponseId").num.toInt,
+          timeDue = new Date(json("timeDue").num.toLong)
+        )
+      }
   }
 }
