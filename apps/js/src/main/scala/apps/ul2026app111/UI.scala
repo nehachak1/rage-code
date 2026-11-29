@@ -35,8 +35,18 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         globalData.toString()
         )
         case PhaseView.GameOver(winner, globalData) =>
-          frag(s"And the winner is: $winner ", globalData.toString())
-        case _ => "unknown phase" //TODO handle main menu game phase
+          frag(
+          frag(s"And the winner is: $winner ", globalData.toString()),
+          button("Play again", onclick := {() => sendEvent(Event.GameOver(GameOverEvent.PlayAgain))}))
+        case PhaseView.MainMenu(ready) =>
+          frag(
+            h3("Main menu"),
+            ready.toList.map((user, uval) => div(
+              p(s"${user}: $uval"),
+              )),
+            button("ready?", onclick := {() => sendEvent(Event.MainMenu(MainMenuEvent.ChangeReadyStatus(!ready(userId))))}),
+            button("Start game", onclick := {() =>  if ready.forall((_, ready) => ready) then sendEvent(Event.MainMenu(MainMenuEvent.StartGame))})
+          )
     ))
 
   override val wire: AppWire[Event, View] = Wire

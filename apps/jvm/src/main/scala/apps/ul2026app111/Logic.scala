@@ -34,7 +34,11 @@ class Logic extends StateMachine[Event, State, View] {
 
 
   def processMainMenuEvent(ready: Map[String, Boolean], event: MainMenuEvent, userId: UserId): Try[Seq[Action[State]]] =
-    ???
+    Try {
+      event match
+        case MainMenuEvent.StartGame => Seq(Action.Render(newInGameState(ready.keys.toSeq)))
+        case MainMenuEvent.ChangeReadyStatus(isReady) => Seq(Action.Render(Phase.MainMenu(ready = ready + ((userId, isReady)))))
+    }
   def processInGameEvent(playerData: Map[String, PlayerData], globalData: GlobalData, event: InGameEvent, userId: UserId): Try[Seq[Action[State]]] =
     Try {
     event match
@@ -53,7 +57,11 @@ class Logic extends StateMachine[Event, State, View] {
       case InGameEvent.ChallengeResponse(challengeId, responseId) => ???
     }
   def processGameOverEvent(winner: UserId, scores: Map[UserId, Int], event: GameOverEvent, userId: UserId): Try[Seq[Action[State]]] =
-    ???
+    Try {
+    event match
+      case GameOverEvent.PlayAgain => Seq(Action.Render(mainMenuState(scores.keys.toSeq)))
+    }
+    
   override def transition(state: State)(userId: UserId, event: Event): Try[Seq[Action[State]]] = 
     Try {
       (state, event) match

@@ -13,13 +13,21 @@ object Wire extends AppWire[Event, View] {
         json("eventType").str match
           case "CodeLineSubmit" =>
             Event.InGame(InGameEvent.CodeLineSubmit(json("line").str))
+          case "StartGame" => Event.MainMenu(MainMenuEvent.StartGame)
+          case "ChangeReadyStatus" => Event.MainMenu(MainMenuEvent.ChangeReadyStatus(json("ready").bool))
+          case "PlayAgain" => Event.GameOver(GameOverEvent.PlayAgain)
           case _ => ???
       }
 
     override def encode(t: Event): Value =
       t match
         case Event.MainMenu(ev) =>
-          ???
+          ev match
+            case MainMenuEvent.StartGame => 
+              ujson.Obj("eventType" -> "StartGame")
+            case MainMenuEvent.ChangeReadyStatus(ready) =>
+              ujson.Obj("eventType" -> "ChangeReadyStatus", "ready" -> ready)
+          
         case Event.InGame(ev) =>
           ev match
             case InGameEvent.CodeLineSubmit(line) =>
@@ -28,7 +36,9 @@ object Wire extends AppWire[Event, View] {
             case InGameEvent.ChallengeResponse(challengeId, responseId) => ???
 
         case Event.GameOver(ev) =>
-          ???
+          ev match
+            case GameOverEvent.PlayAgain => 
+              ujson.Obj("eventType" -> "PlayAgain")
 
   }
 
@@ -37,6 +47,9 @@ object Wire extends AppWire[Event, View] {
     override def decode(json: Value): Try[View] =
       Try {
         json("phase").str match
+          case "MainMenu" => PhaseView.MainMenu(
+            ready = json("ready").obj.map((k,v) => (k, v.bool)).toMap
+          )
           case "InGame" => PhaseView.InGame(
             playerData = PlayerData(json("challenges").arr.toList.map(challengeFormat.decode(_).get), json("currentLine").num.toInt),
             globalData = GlobalData(progress =  json("progress").obj.map((k,v ) => (k, v.num.toInt)).toMap, text = json("text").arr.map(_.str).toList)
@@ -63,7 +76,11 @@ object Wire extends AppWire[Event, View] {
             "winner" -> winner,
             "scores" -> scores
           )
-        case _ => ???
+        case PhaseView.MainMenu(ready) =>
+          ujson.Obj(
+            "phase" -> "MainMenu",
+            "ready" -> ready
+          )
   }
 
   object challengeFormat extends WireFormat[Challenge] {
