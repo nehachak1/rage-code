@@ -131,8 +131,10 @@ class Logic extends StateMachine[Event, State, View] {
     event match
       case GameOverEvent.PlayAgain => Seq(Action.Render(mainMenuState(scores.keys.toSeq, config)))
     }
-    
-  override def transition(state: State)(userId: UserId, event: Event): Try[Seq[Action[State]]] = 
+
+  override def transition(
+      state: State
+  )(userId: UserId, event: Event): Try[Seq[Action[State]]] =
     Try {
       (state, event) match
         case (Phase.MainMenu(ready, config), Event.MainMenu(ev)) =>
@@ -149,11 +151,11 @@ class Logic extends StateMachine[Event, State, View] {
           throw AppException(config.labels("errorInvalidEvent"))
     }
 
-  override def project(state: State)(userId: UserId): View = 
-     state match
+  override def project(state: State)(userId: UserId): View =
+    state match
       case Phase.MainMenu(ready, config) => PhaseView.MainMenu(ready, config)
-      case Phase.InGame(playerData, globalData, config) => PhaseView.InGame(playerData(userId), globalData, config)
+      case Phase.InGame(playerData, globalData, config) =>
+        PhaseView.InGame(playerData(userId), globalData, config)
       case Phase.GameOver(winner, scores, config) => PhaseView.GameOver(winner, scores, config)
-      
-}
 
+}

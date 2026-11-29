@@ -1,0 +1,11 @@
+def newInGameState(
+    players: Seq[UserId],
+    DEBUG_USE_MOCK_TEXT: Boolean = false
+): State =
+  Phase.InGame(
+    players.map((_, PlayerData(List(), 0))).toMap,
+    GlobalData(
+      players.map((_, 0)).toMap,
+      if DEBUG_USE_MOCK_TEXT then DEBUG_TEXT else CodeSnippetSelector.nextSnippet
+    )
+  )

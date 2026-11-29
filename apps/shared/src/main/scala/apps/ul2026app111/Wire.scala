@@ -14,8 +14,9 @@ object Wire extends AppWire[Event, View] {
         json("eventType").str match
           case "CodeLineSubmit" =>
             Event.InGame(InGameEvent.CodeLineSubmit(json("line").str))
-          case "StartGame" => Event.MainMenu(MainMenuEvent.StartGame)
-          case "ChangeReadyStatus" => Event.MainMenu(MainMenuEvent.ChangeReadyStatus(json("ready").bool))
+          case "StartGame"         => Event.MainMenu(MainMenuEvent.StartGame)
+          case "ChangeReadyStatus" =>
+            Event.MainMenu(MainMenuEvent.ChangeReadyStatus(json("ready").bool))
           case "PlayAgain" => Event.GameOver(GameOverEvent.PlayAgain)
           case "ChallengeAttempt" =>
             Event.InGame(InGameEvent.ChallengeAttempt(
@@ -37,11 +38,11 @@ object Wire extends AppWire[Event, View] {
       t match
         case Event.MainMenu(ev) =>
           ev match
-            case MainMenuEvent.StartGame => 
+            case MainMenuEvent.StartGame =>
               ujson.Obj("eventType" -> "StartGame")
             case MainMenuEvent.ChangeReadyStatus(ready) =>
               ujson.Obj("eventType" -> "ChangeReadyStatus", "ready" -> ready)
-          
+
         case Event.InGame(ev) =>
           ev match
             case InGameEvent.CodeLineSubmit(line) =>
@@ -64,7 +65,7 @@ object Wire extends AppWire[Event, View] {
 
         case Event.GameOver(ev) =>
           ev match
-            case GameOverEvent.PlayAgain => 
+            case GameOverEvent.PlayAgain =>
               ujson.Obj("eventType" -> "PlayAgain")
 
   }
@@ -95,7 +96,9 @@ object Wire extends AppWire[Event, View] {
         case PhaseView.InGame(playerData, globalData, config) =>
           ujson.Obj(
             "phase" -> "InGame",
-            "challenges" -> playerData.challenges.map(challengeFormat.encode(_)),
+            "challenges" -> playerData.challenges.map(
+              challengeFormat.encode(_)
+            ),
             "currentLine" -> playerData.currentLine,
             "progress" -> globalData.progress,
             "text" -> globalData.text,
