@@ -1,0 +1,443 @@
+.messenger-window {
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(96vw, 1500px);
+  height: min(850px, calc(100vh - 280px));
+  min-height: 460px;
+  box-sizing: border-box;
+  margin: 16px 0;
+  padding: 4px;
+  border: 4px solid #4b7f80;
+  background: #c0c0c0;
+  box-shadow: 0 0 0 2px #333;
+  color: #111;
+  font: 16px Arial, sans-serif;
+}
+
+.messenger-window.is-maximized {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  transform: none;
+  z-index: 1000;
+}
+
+.messenger-window.is-minimized {
+  height: auto;
+  min-height: 0;
+}
+
+.messenger-window-inner {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  border: 2px solid #fff;
+  box-shadow: inset 0 0 0 2px #666;
+}
+
+.messenger-main {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.is-minimized .messenger-main {
+  display: none;
+}
+
+.messenger-titlebar {
+  display: flex;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 0 8px;
+  color: white;
+  font-weight: bold;
+}
+
+.messenger-titlebar.is-send {
+  background: linear-gradient(90deg, #17177f, #4c83c5);
+}
+
+.messenger-titlebar.is-incoming {
+  background: linear-gradient(90deg, #781507, #d33b20);
+}
+
+.window-controls {
+  display: flex;
+  gap: 4px;
+  color: #111;
+}
+
+.window-control {
+  padding: 1px 5px;
+  border: 2px outset #fff;
+  background: #ddd;
+  cursor: pointer;
+}
+
+.messenger-content {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  border: 4px solid #999;
+  background: white;
+}
+
+.taskbar {
+  position: relative;
+  display: flex;
+  height: 38px;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  margin-top: 4px;
+  padding: 2px 4px;
+  border: 2px outset #eee;
+  background: #c5c5c5;
+}
+
+.taskbar-button,
+.editor-tab,
+.messages-tab,
+.desktop-clock {
+  padding: 4px 8px;
+  border: 2px outset #eee;
+  background: #ddd;
+}
+
+.taskbar-button {
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.editor-tab,
+.messages-tab {
+  width: 155px;
+}
+
+.messages-tab {
+  border-style: inset;
+  background: #eee;
+  font-weight: bold;
+}
+
+.desktop-clock {
+  margin-left: auto;
+  border-style: inset;
+}
+
+.start-menu {
+  position: absolute;
+  bottom: 34px;
+  left: 0;
+  z-index: 1001;
+  display: none;
+  width: 210px;
+  padding: 8px;
+  border: 3px outset #eee;
+  background: #c0c0c0;
+  box-shadow: 2px 2px #555;
+}
+
+.start-menu.is-open {
+  display: block;
+}
+
+.start-menu-button {
+  width: 100%;
+  padding: 8px;
+  border: 2px outset #ddd;
+  background: #eee;
+  text-align: left;
+  cursor: pointer;
+}
+
+.messenger-columns {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  background: white;
+}
+
+.player-list,
+.progress-panel {
+  flex: none;
+  box-sizing: border-box;
+  border: 2px solid #777;
+  background: #c5c5c5;
+}
+
+.player-list {
+  width: 20%;
+  min-width: 190px;
+  max-width: 300px;
+}
+
+.player-list-heading {
+  height: 34px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-bottom: 2px solid #888;
+  font-size: 14px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.player-row {
+  display: flex;
+  width: 100%;
+  height: 54px;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid #999;
+  background: #c5c5c5;
+  color: #111;
+  font-size: 16px;
+  font-weight: bold;
+  text-align: left;
+  cursor: pointer;
+}
+
+.player-row.is-selected {
+  background: #171780;
+  color: white;
+}
+
+.player-row.is-incoming {
+  background: #8c1d0d;
+  color: white;
+}
+
+.progress-panel {
+  width: 22%;
+  min-width: 200px;
+  max-width: 340px;
+  background: #c0c0c0;
+}
+
+.progress-heading {
+  padding: 14px 12px 0;
+  font-weight: bold;
+}
+
+.scoreboard {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 16px 12px;
+  overflow: auto;
+  background: #c0c0c0;
+}
+
+.score-player {
+  margin-bottom: 22px;
+}
+
+.score-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.score-track {
+  height: 15px;
+  border: 2px inset #ddd;
+  background: white;
+}
+
+.score-fill {
+  width: var(--progress-width);
+  height: 100%;
+  background: #171780;
+}
+
+.message-content {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  background: white;
+}
+
+.incoming-message {
+  box-sizing: border-box;
+  padding: 22px;
+}
+
+.message-bubble {
+  display: inline-block;
+  max-width: 80%;
+  padding: 14px 18px;
+  border: 2px solid #171780;
+  border-radius: 14px;
+  background: #e9eef8;
+  box-shadow: 3px 3px #888;
+  font-weight: bold;
+}
+
+.message-sender {
+  color: #171780;
+  font-size: 14px;
+}
+
+.message-body {
+  margin-top: 5px;
+  font-size: 18px;
+}
+
+.reply-options {
+  position: absolute;
+  right: 5%;
+  bottom: 105px;
+  width: min(60%, 560px);
+}
+
+.reply-option {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 2px outset #ddd;
+  border-radius: 24px;
+  background: #f5f5f5;
+  font-size: 16px;
+  font-weight: bold;
+  text-align: right;
+  cursor: pointer;
+}
+
+.challenge-deadline {
+  position: absolute;
+  right: 4%;
+  bottom: 22px;
+  left: 4%;
+  padding: 10px;
+  border: 1px dashed #c22;
+  background: #fffafa;
+  font-size: 18px;
+  text-align: center;
+}
+
+.challenge-countdown {
+  color: #bd3020;
+  font-size: 28px;
+  font-weight: bold;
+}
+
+.target-info {
+  margin: 18px 18px 0;
+  padding: 10px 14px;
+  border: 1px solid #888;
+  background: #eee;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.send-panel {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  width: min(430px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 12px;
+  border: 3px outset #eee;
+  background: #c5c5c5;
+}
+
+.send-label {
+  margin-bottom: 6px;
+  color: #17177f;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.sabotage-prompt {
+  margin-bottom: 6px;
+  font: 14px monospace;
+}
+
+.send-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 3px;
+  border: 2px inset #ddd;
+  background: white;
+}
+
+.sabotage-draft {
+  min-width: 0;
+  height: 54px;
+  flex: 1;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 0;
+  background: white;
+  color: #111;
+  font: 14px monospace;
+  resize: none;
+}
+
+.send-button {
+  height: 34px;
+  min-width: 48px;
+  align-self: flex-end;
+  border: 2px outset #ddd;
+  background: #c5c5c5;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.game-over-screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: white;
+}
+
+.plain-menu {
+  color: #111;
+}
+
+.ready-row {
+  margin: 8px 0;
+}
+
+@media (max-width: 760px) {
+  .messenger-window {
+    width: 98vw;
+    height: calc(100vh - 220px);
+    min-height: 400px;
+  }
+
+  .player-list {
+    min-width: 135px;
+    width: 30%;
+  }
+
+  .progress-panel {
+    display: none;
+  }
+
+  .send-panel {
+    right: 8px;
+    bottom: 8px;
+    width: calc(100% - 16px);
+  }
+}

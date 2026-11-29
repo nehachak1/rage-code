@@ -8,6 +8,7 @@ enum InGameEvent:
     case CodeLineSubmit(line: String)
     case ChallengeAttempt(target: UserId, msgId: Int, msgLine: String)
     case ChallengeResponse(challengeId: Int, responseId: Int)
+    case ChallengeTimeout(challengeId: Int)
 
 enum MainMenuEvent:
     case StartGame
@@ -22,8 +23,30 @@ enum Event:
     case GameOver(ev: GameOverEvent)
 
 case class Challenge(
+    sender: UserId,
+    target: UserId,
+    messageId: Int,
+    message: String,
+    options: List[String],
+    correctResponseId: Int,
     timeDue: Date
-    // TODO challenge definition
+)
+
+case class SabotageTemplate(
+    prompt: String,
+    options: List[String],
+    correctResponseId: Int
+)
+
+case class AppConfig(
+    appName: String,
+    appDescription: String,
+    year: Int,
+    challengeDurationMillis: Int,
+    clockUpdateIntervalMillis: Int,
+    countdownUpdateIntervalMillis: Int,
+    templates: List[SabotageTemplate],
+    labels: Map[String, String]
 )
 
 case class PlayerData(
@@ -39,16 +62,16 @@ case class GlobalData(
 )
 
 enum PhaseView:
-    case MainMenu(ready: Map[UserId, Boolean])
-    case InGame(playerData: PlayerData, globalData: GlobalData)
-    case GameOver(winner: UserId, scores: Map[UserId, Int])
+    case MainMenu(ready: Map[UserId, Boolean], config: AppConfig)
+    case InGame(playerData: PlayerData, globalData: GlobalData, config: AppConfig)
+    case GameOver(winner: UserId, scores: Map[UserId, Int], config: AppConfig)
     
 
 
 enum Phase:
-    case MainMenu(ready: Map[UserId, Boolean])
-    case InGame(playerData: Map[UserId, PlayerData], globalData: GlobalData)
-    case GameOver(winner: UserId, scores: Map[UserId, Int])
+    case MainMenu(ready: Map[UserId, Boolean], config: AppConfig)
+    case InGame(playerData: Map[UserId, PlayerData], globalData: GlobalData, config: AppConfig)
+    case GameOver(winner: UserId, scores: Map[UserId, Int], config: AppConfig)
 
 type State = Phase
 type View = PhaseView

@@ -1,0 +1,53 @@
+package apps.ul2026app111
+
+import scala.io.Source
+import scala.util.Using
+
+object AppConfigLoader:
+  private val configPath = "/www/static/ul2026app111/app-config.json"
+  private val requiredLabels = Set(
+    "clockAm", "clockPm", "you", "youLead", "leadSuffix", "percentSuffix",
+    "targetSelected", "targetInfo", "targetInfoSuffix", "noOtherPlayer", "senderSays",
+    "option", "timeoutPrefix", "secondsLeft", "windowTitle", "sendPrompt", "inputPlaceholder",
+    "sendButton", "appTitle", "incomingTitle", "sendTitle", "onlinePlayers", "progress",
+    "startButton", "editorButton", "messagesButton", "messagesWithCount", "openMessages",
+    "minimizeButton", "maximizeButton", "closeButton", "normalTitleIcon", "incomingTitleIcon",
+    "incomingPlayerMarker", "selectedPlayerMarker", "gameOverTitle", "winner", "scoreEntry",
+    "scoreSeparator", "playAgain", "mainMenu", "readyStatus", "readyButton", "startGameButton",
+    "errorInvalidPrompt", "errorInvalidTarget", "errorInvalidEvent"
+  )
+
+  val config: AppConfig =
+    val configStream = Option(getClass.getResourceAsStream(configPath))
+      .getOrElse(throw IllegalStateException(s"App configuration not found: $configPath"))
+    val contents = Using.resource(Source.fromInputStream(configStream))(_.mkString)
+    val json = ujson.read(contents)
+    val templates = json("templates").arr.toList.map { template =>
+      val options = template("options").arr.map(_.str).toList
+      val correctResponseId = template("correctResponseId").num.toInt
+      if options.isEmpty || correctResponseId < 0 || correctResponseId >= options.length then
+        throw IllegalStateException("App configuration contains an invalid sabotage template")
+      SabotageTemplate(template("prompt").str, options, correctResponseId)
+    }
+    val durationMillis = json("challengeDurationMillis").num.toInt
+    val clockUpdateIntervalMillis = json("clockUpdateIntervalMillis").num.toInt
+    val countdownUpdateIntervalMillis = json("countdownUpdateIntervalMillis").num.toInt
+    val labels = json("labels").obj.map { case (key, value) => key -> value.str }.toMap
+    val missingLabels = requiredLabels -- labels.keySet
+    if templates.isEmpty then throw IllegalStateException("App configuration must define sabotage templates")
+    if durationMillis <= 0 then throw IllegalStateException("Challenge duration must be positive")
+    if clockUpdateIntervalMillis <= 0 || countdownUpdateIntervalMillis <= 0 then
+      throw IllegalStateException("UI update intervals must be positive")
+    if missingLabels.nonEmpty then
+      throw IllegalStateException(s"App configuration is missing UI labels: ${missingLabels.toSeq.sorted.mkString(", ")}")
+
+    AppConfig(
+      appName = json("appName").str,
+      appDescription = json("appDescription").str,
+      year = json("year").num.toInt,
+      challengeDurationMillis = durationMillis,
+      clockUpdateIntervalMillis = clockUpdateIntervalMillis,
+      countdownUpdateIntervalMillis = countdownUpdateIntervalMillis,
+      templates = templates,
+      labels = labels
+    )
