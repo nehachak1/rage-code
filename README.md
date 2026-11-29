@@ -38,6 +38,10 @@ Throughout the match, a live progress tracker monitors their standing and strate
 1) **Anja:** frontend core: split-screen UI, code editor with the transparent text, key-stroke validation and live progress bars.
 1) **Neha:** messaging and content: sabotage chat app, notifications popup, multiple-choice reply system and code snippet library (like choosing which code snippet we want to show).
 
+## App configuration
+
+The messaging game’s prompts, reply choices, challenge duration, UI labels, and app description are configured in `apps/jvm/src/main/resources/www/static/ul2026app111/app-config.json`. The messenger’s layout and visual styling live in `messenger.css` beside that file. Code snippets and their count remain in `textN.txt` and `config.properties`.
+
 
 ### Mock-ups
 

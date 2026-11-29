@@ -11,97 +11,151 @@ class Logic extends StateMachine[Event, State, View] {
 
   override def appInfo: AppInfo = AppInfo(
     id = "ul2026app111",
-    name = "Rage code",
-    description = "Test your typing speed with your friends and infuriate them by interrupting their progress. Make sure to always reply in time!",
-    year = 2026
+    name = AppConfigLoader.config.appName,
+    description = AppConfigLoader.config.appDescription,
+    year = AppConfigLoader.config.year
   )
 
   override def wire: AppWire[Event, View] = Wire 
 
 
-  def newInGameState(players: Seq[UserId]): State = 
-    Phase.InGame(players.map((_, PlayerData(List(), 0))).toMap, GlobalData(players.map((_, 0)).toMap, 
-    //TODO replace hardcoded data with random code snippet selection
-    List(
-      "a",
-      "b",
-      "c"
-    )))
-  def mainMenuState(players: Seq[UserId]): State = 
-    Phase.MainMenu(players.map((_, false)).toMap)
+  def newInGameState(players: Seq[UserId], config: AppConfig = AppConfigLoader.config): State =
+    Phase.InGame(
+      players.map((_, PlayerData(List(), 0))).toMap,
+      GlobalData(
+        players.map((_, 0)).toMap,
+        CodeSnippetSelector.nextSnippet
+      ),
+      config
+    )
+  def mainMenuState(players: Seq[UserId], config: AppConfig): State =
+    Phase.MainMenu(players.map((_, false)).toMap, config)
 
   //TODO initialize game in Main Menu when it is ready
   override def init(clients: Seq[UserId]): State = newInGameState(clients)
 
 
-  def processMainMenuEvent(ready: Map[String, Boolean], event: MainMenuEvent, userId: UserId): Try[Seq[Action[State]]] =
+  def processMainMenuEvent(
+      ready: Map[String, Boolean],
+      config: AppConfig,
+      event: MainMenuEvent,
+      userId: UserId
+  ): Try[Seq[Action[State]]] =
     Try {
       event match
-        case MainMenuEvent.StartGame => Seq(Action.Render(newInGameState(ready.keys.toSeq)))
-        case MainMenuEvent.ChangeReadyStatus(isReady) => Seq(Action.Render(Phase.MainMenu(ready = ready + ((userId, isReady)))))
+        case MainMenuEvent.StartGame => Seq(Action.Render(newInGameState(ready.keys.toSeq, config)))
+        case MainMenuEvent.ChangeReadyStatus(isReady) =>
+          Seq(Action.Render(Phase.MainMenu(ready = ready + ((userId, isReady)), config = config)))
     }
-  def processInGameEvent(playerData: Map[String, PlayerData], globalData: GlobalData, event: InGameEvent, userId: UserId): Try[Seq[Action[State]]] =
+  def processInGameEvent(
+      playerData: Map[String, PlayerData],
+      globalData: GlobalData,
+      config: AppConfig,
+      event: InGameEvent,
+      userId: UserId
+  ): Try[Seq[Action[State]]] =
     Try {
     event match
       case InGameEvent.CodeLineSubmit(line) => 
         val currentLine = playerData(userId).currentLine
-        if globalData.text(currentLine) == line then
+        if currentLine < globalData.text.length && globalData.text(currentLine) == line then
+          val updatedProgress =
+            globalData.progress + ((userId, globalData.progress(userId) + line.length))
           if currentLine == globalData.text.length - 1 then
-            Seq(Action.Render(Phase.GameOver(userId, globalData.progress)))
+            Seq(Action.Render(Phase.GameOver(userId, updatedProgress, config)))
           else 
             val newPlayerData = playerData + ((userId, playerData(userId).copy(currentLine = currentLine + 1)))
-            val newGlobalData = globalData.copy(progress = globalData.progress + ((userId, globalData.progress(userId) + line.length())))
-            Seq(Action.Render(Phase.InGame(playerData = newPlayerData, globalData = newGlobalData)))
+            val newGlobalData = globalData.copy(progress = updatedProgress)
+            Seq(Action.Render(Phase.InGame(playerData = newPlayerData, globalData = newGlobalData, config = config)))
         else
           Seq()
       case InGameEvent.ChallengeAttempt(target, msgId, msgLine) =>
-        val options = List(
-          "Let us grab sandwiches at 12:30!",
-          "Are you crazy? I have so much work I might as well eat my keyboard.",
-          "I already ate breakfast, thanks."
-        )
+        val template = config.templates.find(_.prompt == msgLine.trim)
+          .getOrElse(throw AppException(config.labels("errorInvalidPrompt")))
+        if target == userId || !playerData.contains(target) then
+          throw AppException(config.labels("errorInvalidTarget"))
         val challenge = Challenge(
           sender = userId,
           target = target,
           messageId = msgId,
-          message = msgLine,
-          options = options,
-          correctResponseId = 1,
-          timeDue = new Date(System.currentTimeMillis() + 10000)
+          message = template.prompt,
+          options = template.options,
+          correctResponseId = template.correctResponseId,
+          timeDue = new Date(System.currentTimeMillis() + config.challengeDurationMillis)
         )
         val targetData = playerData(target)
         val updatedPlayers = playerData + ((target, targetData.copy(challenges = challenge :: targetData.challenges)))
-        Seq(Action.Render(Phase.InGame(updatedPlayers, globalData)))
+        Seq(Action.Render(Phase.InGame(updatedPlayers, globalData, config)))
       case InGameEvent.ChallengeResponse(challengeId, responseId) =>
-        val current = playerData(userId)
-        val challenge = current.challenges.find(_.messageId == challengeId)
-        val remaining = current.challenges.filterNot(_.messageId == challengeId)
-        val updatedData = challenge match
-          case Some(c) if c.correctResponseId == responseId => current.copy(challenges = remaining)
-          case Some(_) => current.copy(challenges = remaining, currentLine = math.max(0, current.currentLine - 1))
-          case None => current
-        Seq(Action.Render(Phase.InGame(playerData + ((userId, updatedData)), globalData)))
+        resolveChallenge(playerData, globalData, config, userId, challengeId, responseId)
+      case InGameEvent.ChallengeTimeout(challengeId) =>
+        resolveChallenge(playerData, globalData, config, userId, challengeId, -1)
     }
-  def processGameOverEvent(winner: UserId, scores: Map[UserId, Int], event: GameOverEvent, userId: UserId): Try[Seq[Action[State]]] =
+
+  private def resolveChallenge(
+      playerData: Map[UserId, PlayerData],
+      globalData: GlobalData,
+      config: AppConfig,
+      userId: UserId,
+      challengeId: Int,
+      responseId: Int
+  ): Seq[Action[State]] =
+    val current = playerData(userId)
+    current.challenges.find(_.messageId == challengeId) match
+      case None => Seq()
+      case Some(challenge) =>
+        val now = System.currentTimeMillis()
+        if responseId < 0 && now < challenge.timeDue.getTime then return Seq()
+        val remaining = current.challenges.filterNot(_.messageId == challengeId)
+        val answeredInTime = now <= challenge.timeDue.getTime
+        val answeredCorrectly = answeredInTime && responseId == challenge.correctResponseId
+        val updatedCurrentLine =
+          if answeredCorrectly then current.currentLine
+          else math.max(0, current.currentLine - 1)
+        val lostProgress =
+          if answeredCorrectly || current.currentLine == 0 then 0
+          else globalData.text(current.currentLine - 1).length
+        val updatedPlayer = current.copy(challenges = remaining, currentLine = updatedCurrentLine)
+        val updatedPlayers = playerData + ((userId, updatedPlayer))
+        val updatedProgress =
+          globalData.progress + ((userId, math.max(0, globalData.progress(userId) - lostProgress)))
+        Seq(Action.Render(Phase.InGame(updatedPlayers, globalData.copy(progress = updatedProgress), config)))
+  def processGameOverEvent(
+      winner: UserId,
+      scores: Map[UserId, Int],
+      config: AppConfig,
+      event: GameOverEvent,
+      userId: UserId
+  ): Try[Seq[Action[State]]] =
     Try {
     event match
-      case GameOverEvent.PlayAgain => Seq(Action.Render(mainMenuState(scores.keys.toSeq)))
+      case GameOverEvent.PlayAgain => Seq(Action.Render(mainMenuState(scores.keys.toSeq, config)))
     }
-    
-  override def transition(state: State)(userId: UserId, event: Event): Try[Seq[Action[State]]] = 
+
+  override def transition(
+      state: State
+  )(userId: UserId, event: Event): Try[Seq[Action[State]]] =
     Try {
       (state, event) match
-        case (Phase.MainMenu(ready), Event.MainMenu(ev)) => processMainMenuEvent(ready, ev, userId).get
-        case (Phase.InGame(playerData, globalData), Event.InGame(ev)) => processInGameEvent(playerData, globalData, ev, userId).get
-        case (Phase.GameOver(winner, scores), Event.GameOver(ev)) => processGameOverEvent(winner, scores, ev, userId).get
-        case _ => throw AppException("Cannot produce this event during current game phase")
+        case (Phase.MainMenu(ready, config), Event.MainMenu(ev)) =>
+          processMainMenuEvent(ready, config, ev, userId).get
+        case (Phase.InGame(playerData, globalData, config), Event.InGame(ev)) =>
+          processInGameEvent(playerData, globalData, config, ev, userId).get
+        case (Phase.GameOver(winner, scores, config), Event.GameOver(ev)) =>
+          processGameOverEvent(winner, scores, config, ev, userId).get
+        case _ =>
+          val config = state match
+            case Phase.MainMenu(_, appConfig) => appConfig
+            case Phase.InGame(_, _, appConfig) => appConfig
+            case Phase.GameOver(_, _, appConfig) => appConfig
+          throw AppException(config.labels("errorInvalidEvent"))
     }
 
-  override def project(state: State)(userId: UserId): View = 
-     state match
-      case Phase.MainMenu(ready) => PhaseView.MainMenu(ready)
-      case Phase.InGame(playerData, globalData) => PhaseView.InGame(playerData(userId), globalData)
-      case Phase.GameOver(winner, scores) => PhaseView.GameOver(winner, scores)
-      
-}
+  override def project(state: State)(userId: UserId): View =
+    state match
+      case Phase.MainMenu(ready, config) => PhaseView.MainMenu(ready, config)
+      case Phase.InGame(playerData, globalData, config) =>
+        PhaseView.InGame(playerData(userId), globalData, config)
+      case Phase.GameOver(winner, scores, config) => PhaseView.GameOver(winner, scores, config)
 
+}

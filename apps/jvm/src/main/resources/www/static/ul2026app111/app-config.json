@@ -1,0 +1,86 @@
+{
+  "appName": "Rage code",
+  "appDescription": "Test your typing speed with your friends and infuriate them by interrupting their progress. Make sure to always reply in time!",
+  "year": 2026,
+  "challengeDurationMillis": 10000,
+  "clockUpdateIntervalMillis": 1000,
+  "countdownUpdateIntervalMillis": 200,
+  "templates": [
+    {
+      "prompt": "When are you going for lunch today?",
+      "options": [
+        "Let's grab sandwiches at 12:30!",
+        "Are you crazy? I have so much work I might as well eat my keyboard.",
+        "I already ate breakfast, thanks."
+      ],
+      "correctResponseId": 1
+    },
+    {
+      "prompt": "Can you review my code before the meeting?",
+      "options": [
+        "Sure, send it over and I will take a look.",
+        "The meeting was cancelled yesterday.",
+        "I only review code on Fridays."
+      ],
+      "correctResponseId": 0
+    },
+    {
+      "prompt": "Are you free to pair program this afternoon?",
+      "options": [
+        "I am free after 3 PM.",
+        "No, I am presenting the project right now.",
+        "The printer is out of paper again."
+      ],
+      "correctResponseId": 0
+    }
+  ],
+  "labels": {
+    "clockAm": "AM",
+    "clockPm": "PM",
+    "you": "You",
+    "youLead": "You (Lead)",
+    "leadSuffix": "Lead",
+    "percentSuffix": "%",
+    "targetSelected": "Target selected: {player} ({percent}). Copy the phrase below exactly to send it.",
+    "targetInfo": "Target selected: ",
+    "targetInfoSuffix": " ({percent}). Copy the phrase below exactly to send it.",
+    "noOtherPlayer": "No other player is available.",
+    "senderSays": "{sender} says:",
+    "option": "Option {index}: {answer}",
+    "timeoutPrefix": "YOU HAVE ",
+    "secondsLeft": " seconds left",
+    "windowTitle": "{app} - {state}",
+    "sendPrompt": "Type this phrase to send sabotage text:",
+    "inputPlaceholder": "Type the phrase exactly",
+    "sendButton": ">>",
+    "appTitle": "Sabotage Messenger 2000",
+    "incomingTitle": "Incoming Message",
+    "sendTitle": "Send Disruption",
+    "onlinePlayers": "Online Players",
+    "progress": "Progress",
+    "startButton": "▦ Start",
+    "editorButton": "▰ editor",
+    "messagesButton": "● Messages",
+    "messagesWithCount": "● Messages ({count})",
+    "openMessages": "Open Messages",
+    "minimizeButton": "−",
+    "maximizeButton": "□",
+    "closeButton": "×",
+    "normalTitleIcon": "● ",
+    "incomingTitleIcon": "⚠ ",
+    "incomingPlayerMarker": "!",
+    "selectedPlayerMarker": "🎯",
+    "gameOverTitle": "Game Over",
+    "winner": "And the winner is: {winner}",
+    "scoreEntry": "{player}: {score}",
+    "scoreSeparator": " | ",
+    "playAgain": "Play again",
+    "mainMenu": "Main menu",
+    "readyStatus": "{user}: {ready}",
+    "readyButton": "Ready?",
+    "startGameButton": "Start game",
+    "errorInvalidPrompt": "The sabotage prompt does not match a known message",
+    "errorInvalidTarget": "Cannot send a sabotage message to this player",
+    "errorInvalidEvent": "Cannot produce this event during the current game phase"
+  }
+}

@@ -5,172 +5,467 @@ import cs214.webapp.*
 import cs214.webapp.client.*
 import cs214.webapp.client.graphics.WebClientAppInstance
 import scalatags.JsDom.all.*
-import org.scalajs.dom.HTMLInputElement
-import org.scalajs.dom.KeyboardEvent
-import org.scalajs.dom.HTMLTextAreaElement
+import org.scalajs.dom.{HTMLButtonElement, HTMLLinkElement, HTMLTextAreaElement, HTMLElement}
+import scala.util.Random
+import scala.scalajs.js
+
 @JSExportTopLevel("ul2026app111")
 object UI extends WSClientApp:
 
   def appId: String = "ul2026app111"
   def uiId: String = "html"
 
+  private def ensureStylesheet(): Unit =
+    if org.scalajs.dom.document.getElementById("ul2026app111-stylesheet") == null then
+      val stylesheet = org.scalajs.dom.document.createElement("link").asInstanceOf[HTMLLinkElement]
+      stylesheet.id = "ul2026app111-stylesheet"
+      stylesheet.rel = "stylesheet"
+      stylesheet.href = "/static/ul2026app111/messenger.css"
+      org.scalajs.dom.document.head.appendChild(stylesheet)
+
   def init(userId: UserId, sendMessage: ujson.Value => Unit, target: Target): ClientAppInstance =
+    ensureStylesheet()
     Instance(userId, sendMessage, target)
 
 class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
   extends WebClientAppInstance[Event, View](userId, sendMessage, target):
 
   private var selectedTarget: Option[UserId] = None
-  private var draft = "bla bla copy this to send A Text"
+  private var messageDraft = ""
+  private var selectedTemplate: Option[Int] = None
+  private var nextChallengeId = Random.nextInt(Int.MaxValue)
+  private var scheduledChallenge: Option[Int] = None
+  private var challengeTimeout: Option[Int] = None
+  private var countdownInterval: Option[Int] = None
+  private var clockInterval: Option[Int] = None
+  private var maximized = false
+  private var minimized = false
+  private var startMenuVisible = false
 
-  private def messenger(playerData: PlayerData, globalData: GlobalData) =
+  private def label(config: AppConfig, key: String): String =
+    config.labels.getOrElse(key, throw IllegalStateException(s"Missing UI label: $key"))
+
+  private def formatLabel(config: AppConfig, key: String, values: (String, String)*): String =
+    values.foldLeft(label(config, key)) { case (text, (name, value)) =>
+      text.replace(s"{$name}", value)
+    }
+
+  private def setClass(element: HTMLElement, className: String, enabled: Boolean): Unit =
+    if enabled then element.classList.add(className)
+    else element.classList.remove(className)
+
+  private def clockText(config: AppConfig): String =
+    val now = new js.Date()
+    val hour24 = now.getHours().toInt
+    val hour12 = if hour24 % 12 == 0 then 12 else hour24 % 12
+    val minute = now.getMinutes().toInt
+    val meridiem = if hour24 < 12 then label(config, "clockAm") else label(config, "clockPm")
+    f"$hour12:$minute%02d $meridiem%s"
+
+  private def setMinimized(): Unit =
+    Option(org.scalajs.dom.document.getElementById("messenger-window"))
+      .foreach { element =>
+        val window = element.asInstanceOf[HTMLElement]
+        setClass(window, "is-minimized", true)
+        setClass(window, "is-maximized", false)
+      }
+    maximized = false
+    minimized = true
+
+  private def restoreWindow(): Unit =
+    Option(org.scalajs.dom.document.getElementById("messenger-window"))
+      .foreach { element =>
+        val window = element.asInstanceOf[HTMLElement]
+        setClass(window, "is-minimized", false)
+        setClass(window, "is-maximized", false)
+      }
+    maximized = false
+    minimized = false
+
+  private def toggleMaximized(): Unit =
+    Option(org.scalajs.dom.document.getElementById("messenger-window"))
+      .foreach(element => setClass(element.asInstanceOf[HTMLElement], "is-maximized", !maximized))
+    maximized = !maximized
+    minimized = false
+
+  private def toggleStartMenu(): Unit =
+    startMenuVisible = !startMenuVisible
+    Option(org.scalajs.dom.document.getElementById("start-menu"))
+      .foreach(element => setClass(element.asInstanceOf[HTMLElement], "is-open", startMenuVisible))
+
+  private def progressPercent(progress: Int, text: List[String]): Int =
+    val totalCharacters = math.max(1, text.map(_.length).sum)
+    (progress * 100 / totalCharacters).max(0).min(100)
+
+  private def scoreRows(progress: Map[UserId, Int], text: List[String], config: AppConfig): Frag =
+    val rankedPlayers = progress.keys.toSeq.sortBy(player => -progress(player))
+    val leader = rankedPlayers.headOption.filter(player => progress(player) > 0)
+    div(
+      cls := "scoreboard",
+      rankedPlayers.map { player =>
+        val percent = progressPercent(progress(player), text)
+        val labelText =
+          if player == userId then
+            if leader.contains(player) then label(config, "youLead") else label(config, "you")
+          else if leader.contains(player) then s"$player (${label(config, "leadSuffix")})"
+          else player
+        div(
+          cls := "score-player",
+          div(
+            cls := "score-label-row",
+            span(labelText),
+            span(s"$percent${label(config, "percentSuffix")}")
+          ),
+          div(cls := "score-track", div(cls := "score-fill", style := s"--progress-width: $percent%"))
+        )
+      }
+    )
+
+  private def clearChallengeTimers(): Unit =
+    challengeTimeout.foreach(org.scalajs.dom.window.clearTimeout(_))
+    countdownInterval.foreach(org.scalajs.dom.window.clearInterval(_))
+    challengeTimeout = None
+    countdownInterval = None
+    scheduledChallenge = None
+
+  private def scheduleChallengeTimeout(challenge: Challenge, config: AppConfig): Unit =
+    if scheduledChallenge != Some(challenge.messageId) then
+      clearChallengeTimers()
+      scheduledChallenge = Some(challenge.messageId)
+      val remaining = math.max(0, challenge.timeDue.getTime - System.currentTimeMillis()).toInt
+      challengeTimeout = Some(org.scalajs.dom.window.setTimeout(
+        () => sendEvent(Event.InGame(InGameEvent.ChallengeTimeout(challenge.messageId))),
+        remaining
+      ))
+      countdownInterval = Some(org.scalajs.dom.window.setInterval(
+        () =>
+          val seconds = math.max(0, math.ceil(
+            (challenge.timeDue.getTime - System.currentTimeMillis()).toDouble / 1000
+          ).toInt)
+          Option(org.scalajs.dom.document.getElementById("challenge-countdown"))
+            .foreach(_.textContent = seconds.toString),
+        config.countdownUpdateIntervalMillis
+      ))
+
+  private def windowFrame(
+      title: String,
+      content: Frag,
+      messageCount: Int,
+      config: AppConfig,
+      incomingMessage: Boolean
+  ): Frag =
+    if clockInterval.isEmpty then
+      clockInterval = Some(org.scalajs.dom.window.setInterval(
+        () =>
+          Option(org.scalajs.dom.document.getElementById("desktop-clock"))
+            .foreach(_.textContent = clockText(config)),
+        config.clockUpdateIntervalMillis
+      ))
+    val windowClasses =
+      List(
+        Some("messenger-window"),
+        Option.when(maximized)("is-maximized"),
+        Option.when(minimized)("is-minimized")
+      ).flatten.mkString(" ")
+    val messagesLabel =
+      if messageCount > 0 then formatLabel(config, "messagesWithCount", "count" -> messageCount.toString)
+      else label(config, "messagesButton")
+    div(
+      id := "messenger-window",
+      cls := windowClasses,
+      div(
+        cls := "messenger-window-inner",
+        div(
+          cls := "messenger-main",
+          div(
+            cls := (if incomingMessage then "messenger-titlebar is-incoming" else "messenger-titlebar is-send"),
+            div(
+              cls := "window-title",
+              span(if incomingMessage then label(config, "incomingTitleIcon") else label(config, "normalTitleIcon")),
+              title
+            ),
+            div(
+              cls := "window-controls",
+              button(
+                cls := "window-control",
+                label(config, "minimizeButton"),
+                onclick := { () => setMinimized() }
+              ),
+              button(
+                cls := "window-control",
+                label(config, "maximizeButton"),
+                onclick := { () => toggleMaximized() }
+              ),
+              button(
+                cls := "window-control",
+                label(config, "closeButton"),
+                onclick := { () => setMinimized() }
+              )
+            )
+          ),
+          div(cls := "messenger-content", content)
+        ),
+        div(
+          cls := "taskbar",
+          button(
+            cls := "taskbar-button",
+            label(config, "startButton"),
+            onclick := { () => toggleStartMenu() }
+          ),
+          div(cls := "editor-tab", label(config, "editorButton")),
+          button(
+            cls := "messages-tab",
+            messagesLabel,
+            onclick := { () => restoreWindow() }
+          ),
+          div(id := "desktop-clock", cls := "desktop-clock", clockText(config)),
+          div(
+            id := "start-menu",
+            cls := (if startMenuVisible then "start-menu is-open" else "start-menu"),
+            button(
+              cls := "start-menu-button",
+              label(config, "openMessages"),
+              onclick := { () =>
+                startMenuVisible = false
+                restoreWindow()
+                Option(org.scalajs.dom.document.getElementById("start-menu"))
+                  .foreach(element => setClass(element.asInstanceOf[HTMLElement], "is-open", false))
+              }
+            )
+          )
+        )
+      )
+    )
+
+  private def messenger(playerData: PlayerData, globalData: GlobalData, config: AppConfig): Frag =
+    val labels = config
     val players = globalData.progress.keys.toSeq.filterNot(_ == userId)
     if selectedTarget.isEmpty && players.nonEmpty then selectedTarget = Some(players.head)
-    val target = selectedTarget.filter(players.contains)
-      .orElse(players.headOption)
+    val chosenTarget = selectedTarget.filter(players.contains).orElse(players.headOption)
+    val templateIndex = selectedTemplate.getOrElse {
+      val selected = Random.nextInt(config.templates.length)
+      selectedTemplate = Some(selected)
+      selected
+    }
+    val incoming = playerData.challenges.headOption
+    incoming match
+      case Some(challenge) => scheduleChallengeTimeout(challenge, config)
+      case None => clearChallengeTimers()
 
-    val progressRows = players.map { player =>
-      val progress = globalData.progress(player)
-      val isSelected = target.contains(player)
-      div(
-        cls := "messenger-player",
-        style := (if isSelected then "background:#1a1aa6;color:white;" else ""),
-        onclick := { () => selectedTarget = Some(player) },
+    val playerRows = players.zipWithIndex.map { (player, index) =>
+      val isSelected = chosenTarget.contains(player)
+      val isIncomingSender = incoming.exists(_.sender == player)
+      val percent = progressPercent(globalData.progress(player), globalData.text)
+      val rowClasses =
+        List(
+          Some("player-row"),
+          Option.when(isSelected)("is-selected"),
+          Option.when(isIncomingSender)("is-incoming")
+        ).flatten.mkString(" ")
+      button(
+        id := s"target-row-$index",
+        cls := rowClasses,
         span(player),
-        span(style := "float:right;font-weight:bold;", s"$progress%")
+        span(
+          id := s"target-badge-$index",
+          if isIncomingSender then label(labels, "incomingPlayerMarker")
+          else if isSelected then label(labels, "selectedPlayerMarker")
+          else s"$percent${label(labels, "percentSuffix")}"
+        ),
+        onclick := { () =>
+          selectedTarget = Some(player)
+          players.zipWithIndex.foreach { (listedPlayer, rowIndex) =>
+            val selected = listedPlayer == player
+            Option(org.scalajs.dom.document.getElementById(s"target-row-$rowIndex"))
+              .foreach(element =>
+                setClass(element.asInstanceOf[HTMLElement], "is-selected", selected)
+              )
+            Option(org.scalajs.dom.document.getElementById(s"target-badge-$rowIndex"))
+              .foreach(_.textContent =
+                if selected then label(labels, "selectedPlayerMarker")
+                else s"${progressPercent(globalData.progress(listedPlayer), globalData.text)}${label(labels, "percentSuffix")}"
+              )
+          }
+          Option(org.scalajs.dom.document.getElementById("target-info"))
+            .foreach(_.textContent = formatLabel(
+              labels,
+              "targetSelected",
+              "player" -> player,
+              "percent" -> s"$percent${label(labels, "percentSuffix")}"
+            ))
+          Option(org.scalajs.dom.document.getElementById("send-sabotage"))
+            .foreach(_.asInstanceOf[HTMLButtonElement].disabled =
+              messageDraft != config.templates(templateIndex).prompt)
+        }
       )
     }
 
-    val targetInfo = target match
+    val targetInfo: Frag = chosenTarget match
       case Some(player) =>
-        val progress = globalData.progress(player)
-        s"Target selected: $player (Progress: $progress%) - Type the sabotage prompt accurately to disrupt their editor."
-      case None => "No other player is available."
+        val percent = progressPercent(globalData.progress(player), globalData.text)
+        frag(
+          label(labels, "targetInfo"),
+          b(player),
+          formatLabel(
+            labels,
+            "targetInfoSuffix",
+            "percent" -> s"$percent${label(labels, "percentSuffix")}"
+          )
+        )
+      case None => frag(label(labels, "noOtherPlayer"))
 
-    val incoming = playerData.challenges.headOption
-
-    val mainContent = incoming match
+    val messageContent: Frag = incoming match
       case Some(challenge) =>
+        val startingSeconds = math.ceil(config.challengeDurationMillis.toDouble / 1000).toInt
         div(
-          style := "position:relative;width:100%;height:100%;background:#e7efff;",
+          cls := "message-content incoming-message",
           div(
-            cls := "incoming-title",
-            style := "height:34px;background:#bd0505;color:white;font-weight:bold;padding:12px 8px 0;box-sizing:border-box;",
-            s"Sabotage Messenger 2000 - Incoming Message From ${challenge.sender}"
+            cls := "message-bubble",
+            div(cls := "message-sender", formatLabel(labels, "senderSays", "sender" -> challenge.sender)),
+            div(cls := "message-body", challenge.message)
           ),
           div(
-            style := "display:flex;height:calc(100% - 34px);",
-            div(style := "width:23%;border-right:2px solid #777;background:#f6f6f6;padding:10px;",
-              div(style := "font-weight:bold;margin-bottom:10px;", "Online Players"),
-              progressRows
-            ),
-            div(
-              style := "position:relative;width:77%;padding:24px 30px;box-sizing:border-box;",
-              div(
-                style := "display:inline-block;border:2px solid #02029e;border-radius:14px;padding:14px 18px;font-weight:bold;background:white;",
-                div(style := "color:#02029e;font-size:14px;", s"${challenge.sender} says:"),
-                div(challenge.message)
-              ),
-              div(
-                style := "position:absolute;right:4%;bottom:110px;width:55%;",
-                challenge.options.zipWithIndex.map { (answer, index) =>
-                  button(
-                    cls := "challenge-option",
-                    style := "display:block;width:100%;margin:10px 0;padding:10px 12px;background:white;text-align:right;font-weight:bold;border:2px solid #555;border-radius:14px;",
-                    s"Option ${index + 1}: $answer",
-                    onclick := { () =>
-                      sendEvent(Event.InGame(InGameEvent.ChallengeResponse(challenge.messageId, index)))
-                    }
-                  )
+            cls := "reply-options",
+            challenge.options.zipWithIndex.map { (answer, index) =>
+              button(
+                cls := "reply-option",
+                formatLabel(labels, "option", "index" -> (index + 1).toString, "answer" -> answer),
+                onclick := { () =>
+                  sendEvent(Event.InGame(InGameEvent.ChallengeResponse(challenge.messageId, index)))
                 }
-              ),
-              div(
-                style := "position:absolute;left:4%;right:4%;bottom:28px;border:1px dashed red;text-align:center;padding:12px;font-size:20px;",
-                "YOU HAVE ",
-                span(style := "color:#bd0505;font-size:34px;font-weight:bold;", "10"),
-                " seconds left"
               )
-            )
+            }
+          ),
+          div(
+            cls := "challenge-deadline",
+            label(labels, "timeoutPrefix"),
+            span(id := "challenge-countdown", cls := "challenge-countdown", startingSeconds.toString),
+            label(labels, "secondsLeft")
           )
         )
       case None =>
+        val template = config.templates(templateIndex)
         div(
-          style := "position:relative;width:100%;height:100%;background:#efefef;",
+          cls := "message-content",
           div(
-            cls := "messenger-title",
-            style := "height:34px;background:#bfefff;color:#111;font-weight:bold;padding:8px;",
-            span(style := "color:#1a6cff;", "● "),
-            "Sabotage Messenger 2000 - Send Disruption"
+            id := "target-info",
+            cls := "target-info",
+            targetInfo
           ),
-          div(style := "display:flex;height:calc(100% - 34px);",
-            div(style := "width:23%;border:2px solid #777;border-top:0;background:#f6f6f6;",
-              div(style := "font-weight:bold;padding:10px;", "Online Players"),
-              progressRows
-            ),
-            div(style := "position:relative;width:77%;border:2px solid #777;border-left:0;border-top:0;",
-              div(
-                style := "margin:24px 28px;border:1px solid #777;padding:12px;background:white;",
-                targetInfo
+          div(
+            cls := "send-panel",
+            div(cls := "send-label", label(labels, "sendPrompt")),
+            div(id := "sabotage-prompt", cls := "sabotage-prompt", template.prompt),
+            div(
+              cls := "send-input-row",
+              textarea(
+                id := "sabotage-draft",
+                cls := "sabotage-draft",
+                value := messageDraft,
+                placeholder := label(labels, "inputPlaceholder"),
+                oninput := { (e: org.scalajs.dom.Event) =>
+                  messageDraft = e.target.asInstanceOf[HTMLTextAreaElement].value
+                  Option(org.scalajs.dom.document.getElementById("send-sabotage"))
+                    .foreach(_.asInstanceOf[HTMLButtonElement].disabled = messageDraft != template.prompt)
+                }
               ),
-              div(
-                style := "position:absolute;right:35px;bottom:38px;width:430px;border:2px solid #777;border-radius:9px;padding:12px;background:#bfefff;",
-                div(style := "font-weight:bold;color:#02029e;margin-bottom:8px;", "Type this phrase to send sabotage text:"),
-                div(style := "display:flex;gap:8px;",
-                  textarea(
-                    style := "width:100%;height:68px;resize:none;border:2px solid #777;background:white;padding:8px;font-family:monospace;font-size:16px;",
-                    draft,
-                    oninput := { (e: org.scalajs.dom.Event) =>
-                      draft = e.target.asInstanceOf[HTMLTextAreaElement].value
-                    }
-                  ),
-                  button(
-                    style := "align-self:end;height:34px;width:48px;font-weight:bold;",
-                    ">>",
-                    onclick := { () =>
-                      target.foreach { player =>
-                        val messageId = (System.currentTimeMillis() % 100000).toInt
-                        sendEvent(Event.InGame(InGameEvent.ChallengeAttempt(player, messageId, draft)))
-                      }
-                    }
-                  )
-                )
+              button(
+                id := "send-sabotage",
+                cls := "send-button",
+                disabled := (messageDraft != template.prompt || chosenTarget.isEmpty),
+                label(labels, "sendButton"),
+                onclick := { () =>
+                  chosenTarget.foreach { player =>
+                    nextChallengeId += 1
+                    sendEvent(Event.InGame(
+                      InGameEvent.ChallengeAttempt(player, nextChallengeId, messageDraft.trim)
+                    ))
+                    messageDraft = ""
+                    selectedTemplate = Some(Random.nextInt(config.templates.length))
+                    Option(org.scalajs.dom.document.getElementById("sabotage-draft"))
+                      .foreach(_.asInstanceOf[HTMLTextAreaElement].value = "")
+                    Option(org.scalajs.dom.document.getElementById("sabotage-prompt"))
+                      .foreach(_.textContent = config.templates(selectedTemplate.get).prompt)
+                    Option(org.scalajs.dom.document.getElementById("send-sabotage"))
+                      .foreach(_.asInstanceOf[HTMLButtonElement].disabled = true)
+                  }
+                }
               )
             )
           )
         )
 
-    div(
-      style := "height:100vh;box-sizing:border-box;background:#287b8f;font-family:Arial,sans-serif;padding:8px;",
+    val title = formatLabel(
+      labels,
+      "windowTitle",
+      "app" -> label(labels, "appTitle"),
+      "state" -> label(labels, if incoming.nonEmpty then "incomingTitle" else "sendTitle")
+    )
+    windowFrame(
+      title,
       div(
-        style := "height:calc(100vh - 62px);border:4px solid #5bc6cf;box-shadow:inset 0 0 0 2px #111;",
-        mainContent
+        cls := "messenger-columns",
+        div(
+          cls := "player-list",
+          div(cls := "player-list-heading", label(labels, "onlinePlayers")),
+          playerRows
+        ),
+        messageContent,
+        if incoming.isEmpty then
+          div(
+            cls := "progress-panel",
+            div(cls := "progress-heading", label(labels, "progress")),
+            scoreRows(globalData.progress, globalData.text, labels)
+          )
+        else frag()
       ),
-      div(
-        style := "height:48px;margin-top:6px;border:2px solid #777;background:#dcdcdc;display:flex;align-items:center;gap:8px;padding:4px;",
-        div(style := "border:2px solid #777;padding:6px 10px;background:#eee;font-weight:bold;", "▦ Start"),
-        div(style := "border:2px solid #777;padding:6px 10px;background:#eee;", "▰ editor"),
-        div(style := "border:2px solid #777;padding:6px 10px;background:white;font-weight:bold;", "✉ Messages")
-      )
+      playerData.challenges.length,
+      labels,
+      incoming.nonEmpty
     )
 
-  override protected def render(userId: UserId, view: View): Frag = 
-    frag(
-      view match
-        case PhaseView.InGame(playerData, globalData) =>
-          messenger(playerData, globalData)
-        case PhaseView.GameOver(winner, globalData) =>
-          frag(
-          frag(s"And the winner is: $winner ", globalData.toString()),
-          button("Play again", onclick := {() => sendEvent(Event.GameOver(GameOverEvent.PlayAgain))}))
-        case PhaseView.MainMenu(ready) =>
-          frag(
-            h3("Main menu"),
-            ready.toList.map((user, uval) => div(
-              p(s"${user}: $uval"),
-              )),
-            button("ready?", onclick := {() => sendEvent(Event.MainMenu(MainMenuEvent.ChangeReadyStatus(!ready(userId))))}),
-            button("Start game", onclick := {() =>  if ready.forall((_, ready) => ready) then sendEvent(Event.MainMenu(MainMenuEvent.StartGame))})
+  override protected def render(userId: UserId, view: View): Frag =
+    view match
+      case PhaseView.InGame(playerData, globalData, config) =>
+        messenger(playerData, globalData, config)
+      case PhaseView.GameOver(winner, scores, config) =>
+        val scoreLines = scores.toSeq.sortBy(entry => -entry._2).map { (player, score) =>
+          formatLabel(config, "scoreEntry", "player" -> player, "score" -> score.toString)
+        }
+        windowFrame(
+          label(config, "gameOverTitle"),
+          div(
+            cls := "game-over-screen",
+            h2(formatLabel(config, "winner", "winner" -> winner)),
+            p(scoreLines.mkString(label(config, "scoreSeparator"))),
+            button(label(config, "playAgain"), onclick := { () =>
+              sendEvent(Event.GameOver(GameOverEvent.PlayAgain))
+            })
+          ),
+          0,
+          config,
+          incomingMessage = false
+        )
+      case PhaseView.MainMenu(ready, config) =>
+        div(
+          cls := "plain-menu",
+          h3(label(config, "mainMenu")),
+          ready.toList.map((user, isReady) =>
+            p(cls := "ready-row", formatLabel(
+              config,
+              "readyStatus",
+              "user" -> user,
+              "ready" -> isReady.toString
+            ))
+          ),
+          button(label(config, "readyButton"), onclick := { () =>
+            sendEvent(Event.MainMenu(MainMenuEvent.ChangeReadyStatus(!ready(userId))))
+          }),
+          button(
+            label(config, "startGameButton"),
+            disabled := !ready.forall((_, isReady) => isReady),
+            onclick := { () => sendEvent(Event.MainMenu(MainMenuEvent.StartGame)) }
           )
-    )
+        )
 
   override val wire: AppWire[Event, View] = Wire
