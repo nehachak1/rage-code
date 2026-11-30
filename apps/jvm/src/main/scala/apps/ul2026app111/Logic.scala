@@ -31,8 +31,7 @@ class Logic extends StateMachine[Event, State, View] {
   def mainMenuState(players: Seq[UserId], config: AppConfig): State =
     Phase.MainMenu(players.map((_, false)).toMap, config)
 
-  //TODO initialize game in Main Menu when it is ready
-  override def init(clients: Seq[UserId]): State = newInGameState(clients)
+  override def init(clients: Seq[UserId]): State = mainMenuState(clients, AppConfigLoader.config)
 
 
   def processMainMenuEvent(
@@ -43,7 +42,12 @@ class Logic extends StateMachine[Event, State, View] {
   ): Try[Seq[Action[State]]] =
     Try {
       event match
-        case MainMenuEvent.StartGame => Seq(Action.Render(newInGameState(ready.keys.toSeq, config)))
+        case MainMenuEvent.StartGame =>
+          val playerCount = ready.size
+          if playerCount < config.minimumPlayers || playerCount > config.maximumPlayers ||
+            !ready.values.forall(identity)
+          then throw AppException(config.labels("errorStartRequirements"))
+          Seq(Action.Render(newInGameState(ready.keys.toSeq, config)))
         case MainMenuEvent.ChangeReadyStatus(isReady) =>
           Seq(Action.Render(Phase.MainMenu(ready = ready + ((userId, isReady)), config = config)))
     }

@@ -345,6 +345,38 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         )
       case None =>
         val template = config.templates(templateIndex)
+        val sendButtonClick = onclick := { () =>
+          chosenTarget.foreach { player =>
+            nextChallengeId += 1
+            sendEvent(Event.InGame(
+              InGameEvent.ChallengeAttempt(player, nextChallengeId, messageDraft.trim)
+            ))
+            messageDraft = ""
+            selectedTemplate = Some(Random.nextInt(config.templates.length))
+            Option(org.scalajs.dom.document.getElementById("sabotage-draft"))
+              .foreach(_.asInstanceOf[HTMLTextAreaElement].value = "")
+            Option(org.scalajs.dom.document.getElementById("sabotage-prompt"))
+              .foreach(_.textContent = config.templates(selectedTemplate.get).prompt)
+            Option(org.scalajs.dom.document.getElementById("send-sabotage"))
+              .foreach(_.asInstanceOf[HTMLButtonElement].disabled = true)
+          }
+        }
+        val sendButton =
+          if messageDraft != template.prompt || chosenTarget.isEmpty then
+            button(
+              disabled := true,
+              id := "send-sabotage",
+              cls := "send-button",
+              label(labels, "sendButton"),
+              sendButtonClick
+            )
+          else
+            button(
+              id := "send-sabotage",
+              cls := "send-button",
+              label(labels, "sendButton"),
+              sendButtonClick
+            )
         div(
           cls := "message-content",
           div(
@@ -369,28 +401,7 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
                     .foreach(_.asInstanceOf[HTMLButtonElement].disabled = messageDraft != template.prompt)
                 }
               ),
-              button(
-                id := "send-sabotage",
-                cls := "send-button",
-                disabled := (messageDraft != template.prompt || chosenTarget.isEmpty),
-                label(labels, "sendButton"),
-                onclick := { () =>
-                  chosenTarget.foreach { player =>
-                    nextChallengeId += 1
-                    sendEvent(Event.InGame(
-                      InGameEvent.ChallengeAttempt(player, nextChallengeId, messageDraft.trim)
-                    ))
-                    messageDraft = ""
-                    selectedTemplate = Some(Random.nextInt(config.templates.length))
-                    Option(org.scalajs.dom.document.getElementById("sabotage-draft"))
-                      .foreach(_.asInstanceOf[HTMLTextAreaElement].value = "")
-                    Option(org.scalajs.dom.document.getElementById("sabotage-prompt"))
-                      .foreach(_.textContent = config.templates(selectedTemplate.get).prompt)
-                    Option(org.scalajs.dom.document.getElementById("send-sabotage"))
-                      .foreach(_.asInstanceOf[HTMLButtonElement].disabled = true)
-                  }
-                }
-              )
+              sendButton
             )
           )
         )
@@ -447,24 +458,126 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
           incomingMessage = false
         )
       case PhaseView.MainMenu(ready, config) =>
+        val orderedPlayers = ready.toSeq.sortBy(_._1)
+        val currentUserReady = ready.getOrElse(userId, false)
+        val readyCount = ready.values.count(identity)
+        val canStart =
+          ready.size >= config.minimumPlayers &&
+            ready.size <= config.maximumPlayers &&
+            ready.values.forall(identity)
+        val startButton =
+          if canStart then
+            button(
+              cls := "lobby-start-button",
+              label(config, "startGameButton"),
+              onclick := { () => sendEvent(Event.MainMenu(MainMenuEvent.StartGame)) }
+            )
+          else
+            button(
+              disabled := true,
+              cls := "lobby-start-button",
+              label(config, "startGameButton"),
+              onclick := { () => sendEvent(Event.MainMenu(MainMenuEvent.StartGame)) }
+            )
+        val lobbyStatus =
+          if ready.size < config.minimumPlayers then
+            formatLabel(config, "lobbyWaitingForPlayers", "minimum" -> config.minimumPlayers.toString)
+          else if ready.size > config.maximumPlayers then label(config, "lobbyTooManyPlayers")
+          else if canStart then label(config, "lobbyEveryoneReady")
+          else label(config, "lobbyWaitingForReady")
         div(
-          cls := "plain-menu",
-          h3(label(config, "mainMenu")),
-          ready.toList.map((user, isReady) =>
-            p(cls := "ready-row", formatLabel(
-              config,
-              "readyStatus",
-              "user" -> user,
-              "ready" -> isReady.toString
-            ))
-          ),
-          button(label(config, "readyButton"), onclick := { () =>
-            sendEvent(Event.MainMenu(MainMenuEvent.ChangeReadyStatus(!ready(userId))))
-          }),
-          button(
-            label(config, "startGameButton"),
-            disabled := !ready.forall((_, isReady) => isReady),
-            onclick := { () => sendEvent(Event.MainMenu(MainMenuEvent.StartGame)) }
+          cls := "lobby-page",
+          div(
+            cls := "lobby-window",
+            div(
+              cls := "lobby-titlebar",
+              span(formatLabel(
+                config,
+                "windowTitle",
+                "app" -> label(config, "appTitle"),
+                "state" -> label(config, "lobbyTitle")
+              ))
+            ),
+            div(
+              cls := "lobby-content",
+              div(
+                cls := "lobby-heading",
+                div(cls := "lobby-brand-mark", label(config, "lobbyBrandMark")),
+                div(
+                  h1(label(config, "lobbyTitle")),
+                  p(label(config, "lobbySubtitle"))
+                )
+              ),
+              div(
+                cls := "lobby-roster",
+                div(
+                  cls := "lobby-roster-heading",
+                  b(label(config, "lobbyPlayersHeading")),
+                  span(formatLabel(config, "lobbyConnectedCount", "count" -> ready.size.toString))
+                ),
+                div(
+                  cls := "lobby-player-grid",
+                  orderedPlayers.map { (player, isReady) =>
+                    val isCurrentUser = player == userId
+                    val playerParts = player.trim.split("\\s+").filter(_.nonEmpty)
+                    val initials =
+                      if playerParts.length > 1 then
+                        s"${playerParts.head.take(1)}${playerParts.last.take(1)}".toUpperCase
+                      else s"${player.take(1)}${player.takeRight(1)}".toUpperCase
+                    val playerClasses =
+                      List(
+                        Some("lobby-player-card"),
+                        Option.when(isCurrentUser)("is-current")
+                      ).flatten.mkString(" ")
+                    div(
+                      cls := playerClasses,
+                      div(cls := "lobby-avatar", initials),
+                      div(
+                        cls := "lobby-player-details",
+                        div(
+                          cls := "lobby-player-name",
+                          span(player),
+                          if isCurrentUser then span(cls := "lobby-you-tag", label(config, "lobbyYouTag"))
+                          else frag()
+                        ),
+                        div(
+                          cls := (if isReady then "lobby-player-status is-ready" else "lobby-player-status is-not-ready"),
+                          label(config, if isReady then "lobbyReady" else "lobbyNotReady")
+                        )
+                      )
+                    )
+                  }
+                )
+              ),
+              div(
+                cls := "lobby-requirements",
+                label(config, "lobbyRequirements")
+                  .replace("{minimum}", config.minimumPlayers.toString)
+                  .replace("{maximum}", config.maximumPlayers.toString)
+              ),
+              div(
+                cls := (if canStart then "lobby-status is-all-ready" else "lobby-status"),
+                span(label(config, "lobbyStatusIcon")),
+                span(lobbyStatus),
+                span(formatLabel(
+                  config,
+                  "lobbyReadyCount",
+                  "ready" -> readyCount.toString,
+                  "total" -> ready.size.toString
+                ))
+              ),
+              div(
+                cls := "lobby-actions",
+                button(
+                  cls := (if currentUserReady then "lobby-ready-button is-ready" else "lobby-ready-button"),
+                  label(config, if currentUserReady then "notReadyButton" else "readyButton"),
+                  onclick := { () =>
+                    sendEvent(Event.MainMenu(MainMenuEvent.ChangeReadyStatus(!currentUserReady)))
+                  }
+                ),
+                startButton
+              )
+            )
           )
         )
 
