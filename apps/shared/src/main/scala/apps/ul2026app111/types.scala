@@ -42,6 +42,8 @@ case class AppConfig(
     appDescription: String,
     year: Int,
     challengeDurationMillis: Int,
+    minimumPlayers: Int,
+    maximumPlayers: Int,
     clockUpdateIntervalMillis: Int,
     countdownUpdateIntervalMillis: Int,
     templates: List[SabotageTemplate],

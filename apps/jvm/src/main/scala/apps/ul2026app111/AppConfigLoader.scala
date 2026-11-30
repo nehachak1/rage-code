@@ -14,7 +14,11 @@ object AppConfigLoader:
     "minimizeButton", "maximizeButton", "closeButton", "normalTitleIcon", "incomingTitleIcon",
     "incomingPlayerMarker", "selectedPlayerMarker", "gameOverTitle", "winner", "scoreEntry",
     "scoreSeparator", "playAgain", "mainMenu", "readyStatus", "readyButton", "startGameButton",
-    "errorInvalidPrompt", "errorInvalidTarget", "errorInvalidEvent"
+    "errorInvalidPrompt", "errorInvalidTarget", "errorInvalidEvent", "lobbyTitle",
+    "lobbySubtitle", "lobbyPlayersHeading", "lobbyConnectedCount", "lobbyYouTag",
+    "lobbyReady", "lobbyNotReady", "lobbyWaitingForPlayers", "lobbyTooManyPlayers",
+    "lobbyWaitingForReady", "lobbyEveryoneReady", "lobbyReadyCount", "lobbyRequirements",
+    "lobbyBrandMark", "lobbyStatusIcon", "notReadyButton", "errorStartRequirements"
   )
 
   val config: AppConfig =
@@ -30,12 +34,16 @@ object AppConfigLoader:
       SabotageTemplate(template("prompt").str, options, correctResponseId)
     }
     val durationMillis = json("challengeDurationMillis").num.toInt
+    val minimumPlayers = json("minimumPlayers").num.toInt
+    val maximumPlayers = json("maximumPlayers").num.toInt
     val clockUpdateIntervalMillis = json("clockUpdateIntervalMillis").num.toInt
     val countdownUpdateIntervalMillis = json("countdownUpdateIntervalMillis").num.toInt
     val labels = json("labels").obj.map { case (key, value) => key -> value.str }.toMap
     val missingLabels = requiredLabels -- labels.keySet
     if templates.isEmpty then throw IllegalStateException("App configuration must define sabotage templates")
     if durationMillis <= 0 then throw IllegalStateException("Challenge duration must be positive")
+    if minimumPlayers <= 0 || maximumPlayers < minimumPlayers then
+      throw IllegalStateException("Configured player limits are invalid")
     if clockUpdateIntervalMillis <= 0 || countdownUpdateIntervalMillis <= 0 then
       throw IllegalStateException("UI update intervals must be positive")
     if missingLabels.nonEmpty then
@@ -46,6 +54,8 @@ object AppConfigLoader:
       appDescription = json("appDescription").str,
       year = json("year").num.toInt,
       challengeDurationMillis = durationMillis,
+      minimumPlayers = minimumPlayers,
+      maximumPlayers = maximumPlayers,
       clockUpdateIntervalMillis = clockUpdateIntervalMillis,
       countdownUpdateIntervalMillis = countdownUpdateIntervalMillis,
       templates = templates,

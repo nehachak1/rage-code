@@ -40,7 +40,7 @@ Throughout the match, a live progress tracker monitors their standing and strate
 
 ## App configuration
 
-The messaging game’s prompts, reply choices, challenge duration, UI labels, and app description are configured in `apps/jvm/src/main/resources/www/static/ul2026app111/app-config.json`. The messenger’s layout and visual styling live in `messenger.css` beside that file. Code snippets and their count remain in `textN.txt` and `config.properties`.
+The app’s prompts, reply choices, challenge duration, lobby player limits, UI labels, and app description are configured in `apps/jvm/src/main/resources/www/static/ul2026app111/app-config.json`. The retro lobby and messenger layouts and visual styling live in `messenger.css` beside that file. Code snippets and their count remain in `textN.txt` and `config.properties`.
 
 
 ### Mock-ups
