@@ -403,12 +403,70 @@
 }
 
 .game-over-screen {
+  padding: 20px 24px;
   display: flex;
-  flex: 1;
   flex-direction: column;
+  gap: 16px;
+}
+.winner-heading {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  background: white;
+  gap: 10px;
+}
+
+.score-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.winner-banner {
+  padding: 14px 16px;
+  border: 2px inset #ffffff;
+  background: #dcdcdc;
+  text-align: center;
+}
+
+.winner-banner.is-winner {
+  background: #fffbe6;
+  border-color: #171780;
+}
+
+.winner-banner h1 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  color: #171780;
+}
+
+.winner-banner h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.final-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.final-score-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #ffffff;
+  border: 2px inset #cccccc;
+  font-weight: bold;
+}
+
+.final-score-row.is-top {
+  background: #eef4ff;
+  border-color: #171780;
+}
+
+.score-rank {
+  color: #171780;
+  min-width: 28px;
 }
 
 .lobby-page {
@@ -859,4 +917,26 @@
   .editor-sidebar {
     display: none;
   }
+}
+
+.editor-caret {
+  display: inline-block;
+  font-weight: normal;
+  color: #111111;
+  margin: 0 -4px;
+}
+
+.editor-menubar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 10px;
+  background: #c0c0c0;
+  border-bottom: 1px solid #808080;
+  font-size: 13px;
+}
+
+.editor-menubar span {
+  cursor: default;
+  user-select: none;
 }
