@@ -1,0 +1,194 @@
+package apps.ul2026app111
+
+import org.scalajs.dom
+import org.scalajs.dom.{HTMLElement, KeyboardEvent}
+import scalatags.JsDom.all.* 
+import cs214.webapp.UserId
+
+
+class EditorPanel(userId: UserId, sendEvent: Event => Unit):
+
+    private var typedLine: String = ""
+    private var whichLine: Int = 0
+    private var alreadySubmitted: Boolean = false
+
+    def syncWithServer(serverline: Int): Unit = 
+        if serverline != whichLine then 
+            whichLine = serverline
+            typedLine = ""
+            alreadySubmitted = false
+    
+    private def renderCodelines(globalData: GlobalData, playerData: PlayerData): Frag =
+         val currentIdx = playerData.currentLine
+
+         div(
+            id:= "code-editor-lines",
+            cls:= "code-editor-lines",
+            globalData.text.zipWithIndex.map{ case (targetLine, idx) =>
+                if idx < currentIdx then 
+                    div(cls:= "code-line is-completed", if targetLine.isEmpty then "\u00A0" else targetLine)
+                else if idx == currentIdx then
+                    val matchingCount = typedLine.zip(targetLine).takeWhile((a,b)=> a == b).length
+                    val correctPart= typedLine.take(matchingCount)
+                    val wrongPart = typedLine.drop(matchingCount)
+                    val ghostPart = targetLine.drop(typedLine.length)
+                    div (
+                        cls:= "code-line is-active",
+                        span(cls:= "char-correct", correctPart),
+                        if wrongPart.nonEmpty then span(cls:= "char-wrong", wrongPart) else frag(),
+                        span (cls := "editor-caret", "|"),
+                        span(cls:= "char-ghost", ghostPart)
+                    )
+                else 
+                    div(cls:= "code-line char-ghost", if targetLine.isEmpty then "\u00A0" else targetLine)           
+                }
+
+         )
+
+    private def refreshCodeLines (globalData: GlobalData, playerData: PlayerData): Unit =
+        Option(dom.document.getElementById("code-editor-lines")).foreach{ container =>
+            container.innerHTML = ""
+            container.replaceWith(renderCodelines(globalData, playerData).render)
+        }
+
+    private def trySubmitLine(targetLine: String): Unit = 
+        if typedLine == targetLine && !alreadySubmitted then 
+            alreadySubmitted = true
+            sendEvent(Event.InGame(InGameEvent.CodeLineSubmit(typedLine)))
+
+    private def handleKeyDown(e: KeyboardEvent, globalData: GlobalData, playerData: PlayerData): Unit =
+        val lineIdx = playerData.currentLine
+        if lineIdx >= globalData.text.length then return
+        val targetLine = globalData.text(lineIdx)
+
+        if e.ctrlKey || e.metaKey || e.altKey then return
+        
+        e.key match
+            case "Backspace" =>
+                e.preventDefault()
+                if typedLine.nonEmpty then
+                    typedLine = typedLine.dropRight(1)
+                    refreshCodeLines(globalData, playerData)
+            
+            case "Tab" => 
+                e.preventDefault()
+                val leadingSpaces= targetLine.takeWhile(_ ==' ')
+                if typedLine.length < leadingSpaces.length() && leadingSpaces.startsWith(typedLine) then
+                    typedLine = leadingSpaces
+                refreshCodeLines(globalData, playerData)
+                trySubmitLine(targetLine)
+            
+            case "Enter" => 
+                e.preventDefault()
+                trySubmitLine(targetLine)
+
+            case key if key.length==1 => 
+                e.preventDefault()
+                typedLine += key
+                refreshCodeLines(globalData, playerData)
+                trySubmitLine(targetLine)
+
+            case _=> ()
+    
+    def render(
+        playerData: PlayerData,
+        globalData: GlobalData,
+        config: AppConfig,
+        scoreBars: Frag,
+        clockText: String,
+        onOpenMessenger: () => Unit
+    ): Frag = 
+        syncWithServer(playerData.currentLine)
+
+        val incoming = playerData.challenges.headOption
+        val messageCount = playerData.challenges.length
+        val messagesLabel = 
+            if messageCount > 0 then
+                config.labels("messagesWithCount").replace("{count}", messageCount.toString)
+            else 
+                config.labels("messagesButton")
+
+        val remainingSeconds = incoming.map{ c => 
+            math.max(0, math.ceil((c.timeDue.getTime-System.currentTimeMillis()).toDouble/1000).toInt)
+            }
+
+        div(
+            cls:= "desktop-shell",
+            div(
+                cls:= "split-workspace",
+                div(
+                    id:= "code-editor-window",
+                    cls:= "editor-window",
+                    tabindex:= 0,
+                    onkeydown:= { (e: KeyboardEvent) => handleKeyDown(e, globalData, playerData)},
+                    div(
+                        cls:= "editor-titlebar",
+                        div(cls:= "window-title", "CodeEditor.exe - [snippet.code]"),
+                        div(
+                            cls:= "window-controls",
+                            button(cls:= "window-control", config.labels("minimizeButton")),
+                            button(cls:= "window-control", config.labels("maximizeButton")),
+                            button(cls:="window-control", config.labels("closeButton"))
+                        ) 
+                    ),
+                    div(
+                        cls:= "editor-menubar",
+                        span("File"), span("Edit"), span ("View"), span("Help")
+                    ),
+                    div(
+                        cls:= "editor-body",
+                        onclick:={()=> focusEditor()},
+                        renderCodelines(globalData, playerData)
+                    )
+                ),
+                div(
+                    cls:= "editor-sidebar",
+                    div(cls:= "sidebar-scoreboard", scoreBars),
+                    incoming match
+                        case Some(challenge) => 
+                            div(
+                                cls:= "incoming-alert-card",
+                                onclick:= {()=> onOpenMessenger()},
+                                div(cls := "incoming-alert-title", "You got a text!"),
+                                div(
+                                    cls:= "incoming-alert-body",
+                                    b(challenge.sender),
+                                    "- Click", 
+                                    b(config.labels("messagesButton")),
+                                    " below to reply before time runs out!" // to edit if message should be clickable
+                                )
+                            )
+                        case None =>frag()
+                )
+            ), 
+            div(
+                cls:= "taskbar",
+                button(cls:= "taskbar-button", config.labels("startButton")),
+                button(
+                    cls:= "editor-tab is-active",
+                    config.labels("editorButton"),
+                    onclick:= {() => focusEditor()}
+                ),
+                button(
+                    cls := (if messageCount > 0 then "messages-tab has-alert" else "messages-tab"),
+                    messagesLabel,
+                    onclick:= {()=> onOpenMessenger()}
+                ),
+                remainingSeconds match
+                    case Some(secs) => 
+                        div(
+                            cls:= "taskbar-warning-tray",
+                            span(s"${config.labels("incomingTitleIcon")} "),
+                            span(id:= "challenge-countdown", secs.toString)
+                        )
+                    case None => 
+                        div(id := "desktop-clock", cls:= "desktop-clock", clockText)
+            )
+
+        )
+    
+    def focusEditor(): Unit=
+            Option(dom.document.getElementById("code-editor-window"))
+                .foreach(_.asInstanceOf[HTMLElement].focus())
+
+        
