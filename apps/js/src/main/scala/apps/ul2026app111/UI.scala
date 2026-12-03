@@ -491,23 +491,62 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         showMessenger = false
         lastInGameView = None
         editorPanel.reset()
-        val scoreLines = scores.toSeq.sortBy(entry => -entry._2).map { (player, score) =>
-          formatLabel(config, "scoreEntry", "player" -> player, "score" -> score.toString)
-        }
-        windowFrame(
-          label(config, "gameOverTitle"),
+        clearChallengeTimers()
+
+        val isWinner = winner == userId
+        val rankedScores = scores.toSeq.sortBy{ case (_,score) => -score}
+        div(
+          cls := "lobby-page",
           div(
-            cls := "game-over-screen",
-            h2(formatLabel(config, "winner", "winner" -> winner)),
-            p(scoreLines.mkString(label(config, "scoreSeparator"))),
-            button(label(config, "playAgain"), onclick := { () =>
-              sendEvent(Event.GameOver(GameOverEvent.PlayAgain))
-            })
-          ),
-          0,
-          config,
-          incomingMessage = false
+            cls:= "lobby-window",
+            div(
+              cls:= "lobby-titlebar",
+              span(formatLabel(
+                config,
+                "windowTitle",
+                "app" -> label(config,"appTitle"),
+                "state" -> label(config, "gameOverTitle")
+                )
+              )
+            ),
+            div(
+              cls:= "game-over-screen",
+              div(
+                cls := (if isWinner then "winner-banner is-winner" else "winner-banner"),
+                h1(label(config, "gameOverTitle")),
+                h2(
+                  cls := "winner-heading",
+                  span(formatLabel(config, "winner", "winner" -> winner)),
+                  if isWinner then frag (" ", span(cls:= "lobby-you-tag", label(config, "lobbyYouTag"))) else frag()
+              ),
+              div(
+                cls:= "final-scores",
+                rankedScores.zipWithIndex.map{ case ((player, score), rank) =>
+                  div(
+                    cls:= (if player == winner then "final-score-row is-top" else "final-score-row"),
+                    span(cls:= "score-rank", s"#${rank + 1}"),
+                    span(
+                      cls:= "score-name",
+                      formatLabel(config, "scoreEntry", "player" -> player, "score" -> score.toString),
+                      if player == userId then span (" ",cls:= "lobby-you-tag", label(config, "lobbyYouTag")) else frag()
+                    )
+                  )
+                }
+              ),
+              div(
+                cls:= "lobby-actions",
+                button(
+                  cls := "lobby-start-button",
+                  label(config, "playAgain"),
+                  onclick := {() =>
+                    sendEvent(Event.GameOver(GameOverEvent.PlayAgain))
+                  }
+                )
+              )
+            )
+          )
         )
+      )
       case PhaseView.MainMenu(ready, config) =>
         showMessenger = false
         lastInGameView = None

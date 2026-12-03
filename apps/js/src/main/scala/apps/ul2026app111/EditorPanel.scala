@@ -13,10 +13,22 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
     private var alreadySubmitted: Boolean = false
 
     def syncWithServer(serverline: Int): Unit = 
+        require( serverline >= 0, "Server line index must be non-negative")
         if serverline != whichLine then 
             whichLine = serverline
             typedLine = ""
             alreadySubmitted = false
+
+    def splitTypedLine(typed: String, target: String): (String, String, String) = {
+        val matchingCount = typed.zip(target).takeWhile((a,b)=> a == b).length
+        val correctPart= typed.take(matchingCount)
+        val wrongPart = typed.drop(matchingCount)
+        val ghostPart = target.drop(typed.length)
+        (correctPart, wrongPart, ghostPart)
+    }.ensuring{case (correct, wrong, ghost)=>
+        correct.length + wrong.length == typed.length
+        correct.length + ghost.length <= target.length
+    }
     
     def clearCurrentInput(): Unit = 
         typedLine= ""
@@ -37,10 +49,7 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
                 if idx < currentIdx then 
                     div(cls:= "code-line is-completed", if targetLine.isEmpty then "\u00A0" else targetLine)
                 else if idx == currentIdx then
-                    val matchingCount = typedLine.zip(targetLine).takeWhile((a,b)=> a == b).length
-                    val correctPart= typedLine.take(matchingCount)
-                    val wrongPart = typedLine.drop(matchingCount)
-                    val ghostPart = targetLine.drop(typedLine.length)
+                    val (correctPart, wrongPart, ghostPart) = splitTypedLine(typedLine, targetLine)
                     div (
                         cls:= "code-line is-active",
                         span(cls:= "char-correct", correctPart),
