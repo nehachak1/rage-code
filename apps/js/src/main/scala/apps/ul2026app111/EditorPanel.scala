@@ -18,6 +18,15 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
             typedLine = ""
             alreadySubmitted = false
     
+    def clearCurrentInput(): Unit = 
+        typedLine= ""
+        alreadySubmitted = false
+    
+    def reset(): Unit =
+        typedLine = ""
+        whichLine = 0
+        alreadySubmitted = false
+    
     private def renderCodelines(globalData: GlobalData, playerData: PlayerData): Frag =
          val currentIdx = playerData.currentLine
 
