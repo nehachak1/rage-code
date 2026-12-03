@@ -3,7 +3,7 @@ package apps.ul2026app111
 import scala.scalajs.js.annotation.JSExportTopLevel
 import cs214.webapp.*
 import cs214.webapp.client.*
-import cs214.webapp.client.graphics.WebClientAppInstance
+import cs214.webapp.client.graphics.{IncrementalUI, WebClientAppInstance}
 import scalatags.JsDom.all.*
 import org.scalajs.dom.{HTMLButtonElement, HTMLLinkElement, HTMLTextAreaElement, HTMLElement}
 import scala.util.Random
@@ -28,7 +28,7 @@ object UI extends WSClientApp:
     Instance(userId, sendMessage, target)
 
 class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
-  extends WebClientAppInstance[Event, View](userId, sendMessage, target):
+  extends WebClientAppInstance[Event, View](userId, sendMessage, target), IncrementalUI:
 
   private var selectedTarget: Option[UserId] = None
   private var messageDraft = ""
@@ -41,6 +41,9 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
   private var maximized = false
   private var minimized = false
   private var startMenuVisible = false
+  private val editorPanel = new EditorPanel(userId, sendEvent)
+  private var showMessenger = false
+  private var lastInGameView: Option[(PlayerData, GlobalData, AppConfig)] = None
 
   private def label(config: AppConfig, key: String): String =
     config.labels.getOrElse(key, throw IllegalStateException(s"Missing UI label: $key"))
@@ -71,6 +74,7 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
       }
     maximized = false
     minimized = true
+    switchApp(false)
 
   private def restoreWindow(): Unit =
     Option(org.scalajs.dom.document.getElementById("messenger-window"))
@@ -134,7 +138,10 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
       scheduledChallenge = Some(challenge.messageId)
       val remaining = math.max(0, challenge.timeDue.getTime - System.currentTimeMillis()).toInt
       challengeTimeout = Some(org.scalajs.dom.window.setTimeout(
-        () => sendEvent(Event.InGame(InGameEvent.ChallengeTimeout(challenge.messageId))),
+        () => {
+          editorPanel.clearCurrentInput()
+          sendEvent(Event.InGame(InGameEvent.ChallengeTimeout(challenge.messageId)))
+        },
         remaining
       ))
       countdownInterval = Some(org.scalajs.dom.window.setInterval(
@@ -212,7 +219,11 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
             label(config, "startButton"),
             onclick := { () => toggleStartMenu() }
           ),
-          div(cls := "editor-tab", label(config, "editorButton")),
+          button(
+            cls:= "editor-tab",
+            label(config, "editorButton"),
+            onclick := {() => switchApp(false)}
+          ),
           button(
             cls := "messages-tab",
             messagesLabel,
@@ -331,6 +342,8 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
                 cls := "reply-option",
                 formatLabel(labels, "option", "index" -> (index + 1).toString, "answer" -> answer),
                 onclick := { () =>
+                  if index != challenge.correctResponseId then 
+                    editorPanel.clearCurrentInput()
                   sendEvent(Event.InGame(InGameEvent.ChallengeResponse(challenge.messageId, index)))
                 }
               )
@@ -435,11 +448,49 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
       incoming.nonEmpty
     )
 
+  private def switchApp(openMessenger: Boolean): Unit =
+    showMessenger = openMessenger
+    if openMessenger then restoreWindow()
+    lastInGameView.foreach{ case (pData, gData, cfg)=>
+      Option(org.scalajs.dom.document.getElementById("ingame-root")).foreach {root =>
+        root.innerHTML= ""
+        root.appendChild(renderInGame(pData, gData, cfg).render)
+      }
+    }
+    if !openMessenger then editorPanel.focusEditor()
+
+  private def renderInGame(playerData: PlayerData, globalData: GlobalData, config: AppConfig): Frag=
+    val isFirstRender = lastInGameView.isEmpty
+    lastInGameView = Some((playerData, globalData, config))
+    playerData.challenges.headOption match
+      case Some(challenge) => scheduleChallengeTimeout(challenge, config)
+      case None => clearChallengeTimers()
+
+    if isFirstRender && !showMessenger then
+      org.scalajs.dom.window.setTimeout(()=> editorPanel.focusEditor(), 0)
+    
+    if showMessenger then 
+      messenger(playerData, globalData, config)
+    else 
+      editorPanel.render(
+        playerData = playerData,
+        globalData = globalData,
+        config = config,
+        scoreBars = scoreRows(globalData.progress, globalData.text, config),
+        clockText= clockText(config),
+        onOpenMessenger = () => switchApp(true)
+      )
+
+
   override protected def render(userId: UserId, view: View): Frag =
     view match
       case PhaseView.InGame(playerData, globalData, config) =>
-        messenger(playerData, globalData, config)
+        div(id:= "ingame-root", renderInGame(playerData, globalData, config))
+        //messenger(playerData, globalData, config)
       case PhaseView.GameOver(winner, scores, config) =>
+        showMessenger = false
+        lastInGameView = None
+        editorPanel.reset()
         val scoreLines = scores.toSeq.sortBy(entry => -entry._2).map { (player, score) =>
           formatLabel(config, "scoreEntry", "player" -> player, "score" -> score.toString)
         }
@@ -458,6 +509,9 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
           incomingMessage = false
         )
       case PhaseView.MainMenu(ready, config) =>
+        showMessenger = false
+        lastInGameView = None
+        editorPanel.reset()
         val orderedPlayers = ready.toSeq.sortBy(_._1)
         val currentUserReady = ready.getOrElse(userId, false)
         val readyCount = ready.values.count(identity)
