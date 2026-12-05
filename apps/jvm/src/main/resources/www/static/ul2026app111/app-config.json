@@ -152,7 +152,7 @@
     "normalTitleIcon": "● ",
     "incomingTitleIcon": "⚠ ",
     "incomingPlayerMarker": "!",
-    "selectedPlayerMarker": "🎯",
+    "selectedPlayerMarker": "●",
     "gameOverTitle": "Game Over",
     "winner": "And the winner is: {winner}",
     "scoreEntry": "{player}: {score}",

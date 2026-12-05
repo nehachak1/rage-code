@@ -214,6 +214,10 @@
   color: white;
 }
 
+.player-row.is-selected [id^="target-badge-"] {
+  color: #ff5a4e;
+}
+
 .player-row.is-incoming {
   background: #8c1d0d;
   color: white;
