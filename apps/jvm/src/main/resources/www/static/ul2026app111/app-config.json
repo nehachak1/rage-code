@@ -34,6 +34,87 @@
         "The printer is out of paper again."
       ],
       "correctResponseId": 0
+    },
+    {
+      "prompt": "The tests are failing. Do we blame the moon or the semicolon?",
+      "options": [
+        "Let's read the failure first; the moon has no commit access.",
+        "Blame both, then close the laptop very gently.",
+        "Skip the tests and let production discover the plot twist."
+      ],
+      "correctResponseId": 0
+    },
+    {
+      "prompt": "CI says it works on nobody's machine. Should I mail it a laptop?",
+      "options": [
+        "Yes, but only if the laptop has snacks.",
+        "Let's inspect the failing job and compare its environment with ours.",
+        "Ignore it; CI is probably just having a Monday."
+      ],
+      "correctResponseId": 1
+    },
+    {
+      "prompt": "My code review found a bug and a tiny wizard. What now?",
+      "options": [
+        "Ask the wizard to approve the PR.",
+        "Fix the bug, add a regression test, and offer the wizard a tiny hat.",
+        "Delete the review before it learns more magic."
+      ],
+      "correctResponseId": 1
+    },
+    {
+      "prompt": "The deploy button is blinking ominously. Is it hungry?",
+      "options": [
+        "Feed it a production database and see what happens.",
+        "Probably. Try a few unreviewed commits as a snack.",
+        "Check the release, tests, and rollback plan before deploying."
+      ],
+      "correctResponseId": 2
+    },
+    {
+      "prompt": "What should I name the variable that stores the user's score?",
+      "options": [
+        "score, so the next person doesn't need a treasure map.",
+        "mystery_number_final_v7_really_final.",
+        "Call it x and let future archaeologists figure it out."
+      ],
+      "correctResponseId": 0
+    },
+    {
+      "prompt": "The office rubber duck wants to join stand-up. Is that allowed?",
+      "options": [
+        "Only if it gives a concise update and doesn't quack over people.",
+        "Yes, and it can lead the meeting for the next six hours.",
+        "No, ducks don't understand sprint commitments."
+      ],
+      "correctResponseId": 0
+    },
+    {
+      "prompt": "The button escaped its box and is living in the sidebar. Help?",
+      "options": [
+        "Offer it a tiny fenced yard made of more padding.",
+        "Let's inspect the layout and sizing rules before rounding it up.",
+        "Change the page colors so nobody notices."
+      ],
+      "correctResponseId": 1
+    },
+    {
+      "prompt": "The app got an empty input. Should it just make up a number?",
+      "options": [
+        "Yes, today's number is 42. Probably.",
+        "Handle the empty case explicitly and show a useful response.",
+        "Only if the number is wearing a disguise."
+      ],
+      "correctResponseId": 1
+    },
+    {
+      "prompt": "The stylesheet has a new name. Did you tell the app where it moved?",
+      "options": [
+        "Yes, I updated the reference too; CSS can't read forwarding mail.",
+        "No, I assumed the old path would sense the disturbance.",
+        "I'll tell it telepathically after lunch."
+      ],
+      "correctResponseId": 0
     }
   ],
   "labels": {
