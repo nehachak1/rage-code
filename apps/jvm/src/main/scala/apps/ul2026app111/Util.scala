@@ -6,24 +6,10 @@ import scala.io.Source
 import scala.util.Using
 
 object CodeSnippetSelector:
-  val textsNum =
-    val properties = new Properties()
-
-    val propertiesStream = Option(
-      this.getClass.getResourceAsStream(
-        "/www/static/ul2026app111/config.properties"
-      )
-    ).getOrElse(throw RuntimeException("Properties file not found"))
-
-    try
-      properties.load(propertiesStream)
-    finally
-      propertiesStream.close
-    properties.getProperty("texts_num").toInt
-
   var lastText = -1
 
   def nextSnippet =
+    val textsNum = AppConfigLoader.config.codeSnippetsNum
     val selectedText = if textsNum == 1 then 0
     else if lastText == -1 then Random.nextInt(textsNum)
     else (lastText + 1 + Random.nextInt(textsNum - 1)) % textsNum

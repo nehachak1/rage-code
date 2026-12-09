@@ -44,6 +44,7 @@ case class AppConfig(
     challengeDurationMillis: Int,
     minimumPlayers: Int,
     maximumPlayers: Int,
+    codeSnippetsNum: Int,
     clockUpdateIntervalMillis: Int,
     countdownUpdateIntervalMillis: Int,
     templates: List[SabotageTemplate],
@@ -53,13 +54,11 @@ case class AppConfig(
 case class PlayerData(
     challenges: List[Challenge],
     currentLine: Int
-    // TODO current challenge for others
 )
 
 case class GlobalData(
     progress: Map[UserId, Int],
     text: List[String]
-    // TODO challenge selection
 )
 
 enum PhaseView:

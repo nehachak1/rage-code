@@ -5,6 +5,7 @@
   "challengeDurationMillis": 10000,
   "minimumPlayers": 2,
   "maximumPlayers": 4,
+  "codeSnippetsNum": 5,
   "clockUpdateIntervalMillis": 1000,
   "countdownUpdateIntervalMillis": 200,
   "templates": [

@@ -129,6 +129,7 @@ object Wire extends AppWire[Event, View] {
           challengeDurationMillis = json("challengeDurationMillis").num.toInt,
           minimumPlayers = json("minimumPlayers").num.toInt,
           maximumPlayers = json("maximumPlayers").num.toInt,
+          codeSnippetsNum = json("codeSnippetsNum").num.toInt,
           clockUpdateIntervalMillis = json("clockUpdateIntervalMillis").num.toInt,
           countdownUpdateIntervalMillis = json("countdownUpdateIntervalMillis").num.toInt,
           templates = json("templates").arr.toList.map { template =>
@@ -150,6 +151,7 @@ object Wire extends AppWire[Event, View] {
         "challengeDurationMillis" -> config.challengeDurationMillis,
         "minimumPlayers" -> config.minimumPlayers,
         "maximumPlayers" -> config.maximumPlayers,
+        "codeSnippetsNum" -> config.codeSnippetsNum,
         "clockUpdateIntervalMillis" -> config.clockUpdateIntervalMillis,
         "countdownUpdateIntervalMillis" -> config.countdownUpdateIntervalMillis,
         "templates" -> config.templates.map { template =>

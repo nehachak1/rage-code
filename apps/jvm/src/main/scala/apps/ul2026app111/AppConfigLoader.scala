@@ -34,6 +34,7 @@ object AppConfigLoader:
       SabotageTemplate(template("prompt").str, options, correctResponseId)
     }
     val durationMillis = json("challengeDurationMillis").num.toInt
+    val codeSnippetsNum = json("codeSnippetsNum").num.toInt
     val minimumPlayers = json("minimumPlayers").num.toInt
     val maximumPlayers = json("maximumPlayers").num.toInt
     val clockUpdateIntervalMillis = json("clockUpdateIntervalMillis").num.toInt
@@ -42,6 +43,8 @@ object AppConfigLoader:
     val missingLabels = requiredLabels -- labels.keySet
     if templates.isEmpty then throw IllegalStateException("App configuration must define sabotage templates")
     if durationMillis <= 0 then throw IllegalStateException("Challenge duration must be positive")
+    if codeSnippetsNum <= 0 then
+      throw IllegalStateException("Must have at least one code snippet defined")
     if minimumPlayers <= 0 || maximumPlayers < minimumPlayers then
       throw IllegalStateException("Configured player limits are invalid")
     if clockUpdateIntervalMillis <= 0 || countdownUpdateIntervalMillis <= 0 then
@@ -56,6 +59,7 @@ object AppConfigLoader:
       challengeDurationMillis = durationMillis,
       minimumPlayers = minimumPlayers,
       maximumPlayers = maximumPlayers,
+      codeSnippetsNum = codeSnippetsNum,
       clockUpdateIntervalMillis = clockUpdateIntervalMillis,
       countdownUpdateIntervalMillis = countdownUpdateIntervalMillis,
       templates = templates,
