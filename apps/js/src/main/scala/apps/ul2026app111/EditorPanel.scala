@@ -172,9 +172,7 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
                                 div(
                                     cls:= "incoming-alert-body",
                                     b(challenge.sender),
-                                    " — Click ",
-                                    b(config.labels("messagesButton")),
-                                    " below to reply before time runs out!"
+                                    " — Click here to reply before time runs out!"
                                 )
                             )
                         case None =>frag()
