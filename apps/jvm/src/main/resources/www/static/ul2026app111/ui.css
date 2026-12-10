@@ -943,6 +943,40 @@
   background: #c0c0c0;
 }
 
+.incoming-alert-card {
+  display: block;
+  width: calc(100% - 24px);
+  margin: auto 12px 14px;
+  padding: 14px;
+  border: 3px solid #b52b1d;
+  background: #fffde4;
+  color: #111;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 5px 5px 0 #999;
+}
+
+.incoming-alert-card:hover {
+  background: #fff8c7;
+}
+
+.incoming-alert-card:focus-visible {
+  outline: 3px solid #17177f;
+  outline-offset: 2px;
+}
+
+.incoming-alert-title {
+  margin-bottom: 8px;
+  color: #b52b1d;
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+.incoming-alert-body {
+  line-height: 1.35;
+}
+
 /* Flip active taskbar tab styling when in Editor view */
 .desktop-shell .editor-tab {
   border-style: inset;

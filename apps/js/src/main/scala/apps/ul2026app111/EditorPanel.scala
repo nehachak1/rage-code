@@ -164,16 +164,17 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
                     div(cls:= "sidebar-scoreboard", scoreBars),
                     incoming match
                         case Some(challenge) => 
-                            div(
+                            button(
                                 cls:= "incoming-alert-card",
+                                `type` := "button",
                                 onclick:= {()=> onOpenMessenger()},
                                 div(cls := "incoming-alert-title", "You got a text!"),
                                 div(
                                     cls:= "incoming-alert-body",
                                     b(challenge.sender),
-                                    "- Click", 
+                                    " — Click ",
                                     b(config.labels("messagesButton")),
-                                    " below to reply before time runs out!" // to edit if message should be clickable
+                                    " below to reply before time runs out!"
                                 )
                             )
                         case None =>frag()
