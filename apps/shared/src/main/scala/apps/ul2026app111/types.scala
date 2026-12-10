@@ -80,7 +80,10 @@ case class Challenge(
     timeDue: Date
 )
 
-/** Challenge data safe to send to the player receiving it. */
+/** Challenge data safe to send to the player receiving it.
+  * The correct response ID is deliberately omitted so the client cannot
+  * inspect the answer before responding.
+  */
 case class ChallengeView(
     sender: UserId,
     target: UserId,
@@ -106,7 +109,9 @@ case class SabotageTemplate(
     correctResponseId: Int
 )
 
-/** Sabotage template data safe to send to clients. */
+/** Sabotage template data safe to send to clients.
+  * The server-only correct response ID is deliberately omitted.
+  */
 case class SabotageTemplateView(prompt: String, options: List[String])
 
 /**
@@ -167,7 +172,9 @@ case class PlayerData(
     currentLine: Int
 )
 
-/** Per-player data safe to include in that player's client view. */
+/** Per-player data safe to include in that player's client view.
+  * A player's view contains only their own challenges and line index.
+  */
 case class PlayerDataView(
     challenges: List[ChallengeView],
     currentLine: Int
@@ -184,10 +191,10 @@ case class GlobalData(
     text: List[String]
 )
 
-/**
- * Defines the information made available to clients for each game phase.
- * 
- */
+/** Defines the information made available to clients for each game phase.
+  * In-game views combine the recipient's private player data with shared
+  * progress and snippet data; private answer keys remain server-side.
+  */
 enum PhaseView:
   case MainMenu(ready: Map[UserId, Boolean], config: AppConfigView)
   case InGame(playerData: PlayerDataView, globalData: GlobalData, config: AppConfigView)

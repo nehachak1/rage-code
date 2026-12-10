@@ -20,6 +20,10 @@ class Logic extends StateMachine[Event, State, View] {
 
   val codeSnippetSelector = CodeSnippetSelector(AppConfigLoader.config.codeSnippetsNum)
 
+  /** Builds a fresh game state for distinct players within the configured limits.
+    * Every player's line and score start at zero, and all players share one
+    * newly selected snippet.
+    */
   def newInGameState(players: Seq[UserId], config: AppConfig = AppConfigLoader.config): State =
     require(players.distinct.size == players.size, "Players must be unique")
     require(players.size >= config.minimumPlayers, "Not enough players")
@@ -31,17 +35,30 @@ class Logic extends StateMachine[Event, State, View] {
         codeSnippetSelector.nextSnippet
       ),
       config
-    )
+    ) ensuring {
+      case Phase.InGame(playerData, globalData, _) =>
+        playerData.keySet == players.toSet &&
+          globalData.progress.keySet == players.toSet &&
+          playerData.values.forall(_.currentLine == 0) &&
+          globalData.progress.values.forall(_ == 0)
+    }
 
+  /** Creates a lobby with every connected player initially not ready. */
   def mainMenuState(players: Seq[UserId], config: AppConfig): State =
     require(players.distinct.size == players.size, "Players must be unique")
     require(players.size >= config.minimumPlayers, "Not enough players")
     require(players.size <= config.maximumPlayers, "Too many players")
-    Phase.MainMenu(players.map((_, false)).toMap, config)
+    Phase.MainMenu(players.map((_, false)).toMap, config) ensuring {
+      case Phase.MainMenu(ready, _) => ready.keySet == players.toSet && ready.values.forall(!_)
+    }
 
+  /** Initializes a lobby for the clients supplied by the webapp framework. */
   override def init(clients: Seq[UserId]): State = mainMenuState(clients, AppConfigLoader.config)
 
 
+  /** Applies lobby readiness and start requests. Starting is allowed only
+    * when the player count is valid and every connected player is ready.
+    */
   def processMainMenuEvent(
       ready: Map[String, Boolean],
       config: AppConfig,
@@ -59,6 +76,11 @@ class Logic extends StateMachine[Event, State, View] {
         case MainMenuEvent.ChangeReadyStatus(isReady) =>
           Seq(Action.Render(Phase.MainMenu(ready = ready + ((userId, isReady)), config = config)))
     }
+  /** Applies typing and sabotage events to an active game. Correct complete
+    * lines advance one player's line index and score; incorrect lines leave
+    * the state unchanged. Challenge resolution is centralized below so both
+    * replies and timeout events follow the same deadline and penalty rules.
+    */
   def processInGameEvent(
       playerData: Map[String, PlayerData],
       globalData: GlobalData,
@@ -108,11 +130,22 @@ class Logic extends StateMachine[Event, State, View] {
         resolveChallenge(playerData, globalData, config, userId, challengeId, -1)
     }
 
+  /** Subtracts a nonnegative loss when `cond` is true, clamping at zero.
+    * This is used for both line indexes and displayed progress so a penalty
+    * at the beginning of a game cannot produce negative values.
+    */
   private def reduceValue(cond: Boolean, currentValue: Int, lostValue: Int): Int =
+    require(currentValue >= 0, "Current value must be nonnegative")
     require(lostValue >= 0, "Lost value must be nonnegative")
     if cond then math.max(0, currentValue - lostValue) else currentValue
-      .ensuring(_ >= 0, "New value cannot be negative")
+      .ensuring(result => result >= 0 && (!cond || result == math.max(0, currentValue - lostValue)),
+        "Result must be nonnegative and apply the requested loss")
 
+  /** Resolves one of the recipient's challenges. Unknown or early timeout
+    * events are ignored. A correct on-time reply preserves progress; an
+    * incorrect or late reply removes the challenge and rolls back one line,
+    * with both the line index and score clamped at zero.
+    */
   private def resolveChallenge(
       playerData: Map[UserId, PlayerData],
       globalData: GlobalData,
@@ -139,6 +172,15 @@ class Logic extends StateMachine[Event, State, View] {
         val updatedPlayers = playerData + ((userId, updatedPlayer))
         val updatedProgress = globalData.progress + ((userId, updatedPlayerProgress))
         Seq(Action.Render(Phase.InGame(updatedPlayers, globalData.copy(progress = updatedProgress), config)))
+          .ensuring { actions =>
+            actions.size == 1 && (actions.head match
+              case Action.Render(Phase.InGame(nextPlayers, nextGlobalData, _)) =>
+                !nextPlayers(userId).challenges.exists(_.messageId == challengeId) &&
+                  nextPlayers(userId).currentLine >= 0 &&
+                  nextGlobalData.progress.values.forall(_ >= 0)
+              case _ => false)
+          }
+  /** Returns the players to the lobby after a game ends, preserving their IDs. */
   def processGameOverEvent(
       winner: UserId,
       scores: Map[UserId, Int],
@@ -151,6 +193,9 @@ class Logic extends StateMachine[Event, State, View] {
       case GameOverEvent.PlayAgain => Seq(Action.Render(mainMenuState(scores.keys.toSeq, config)))
     }
 
+  /** Routes each event only to the handler for the current phase. Events for
+    * a different phase fail with the configured invalid-event error.
+    */
   override def transition(
       state: State
   )(userId: UserId, event: Event): Try[Seq[Action[State]]] =
@@ -170,6 +215,9 @@ class Logic extends StateMachine[Event, State, View] {
           throw AppException(config.labels("errorInvalidEvent"))
     }
 
+  /** Creates a client-specific view. In-game projections expose only the
+    * requesting player's challenges, never challenge answer keys.
+    */
   override def project(state: State)(userId: UserId): View =
     state match
       case Phase.MainMenu(ready, config) => 
@@ -194,6 +242,7 @@ class Logic extends StateMachine[Event, State, View] {
         require(scores.contains(userId), "Player must exist in the game state")
         PhaseView.GameOver(winner, scores, toConfigView(config))
 
+  /** Removes server-only answer keys while preparing configuration for clients. */
   private def toConfigView(config: AppConfig): AppConfigView =
     AppConfigView(
       appName = config.appName,
