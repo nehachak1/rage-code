@@ -3,6 +3,12 @@ package apps.ul2026app111
 import scala.io.Source
 import scala.util.Using
 
+/**
+ * Singleton for loading config file stored int the config path and filling the AppConfig struct 
+ * The config file should be a json and contain all the required fields
+ * 
+ *  @throws IllegalStateException when stored values are invalid
+ */
 object AppConfigLoader:
   private val configPath = "/www/static/ul2026app111/app-config.json"
   private val requiredLabels = Set(

@@ -1,1 +1,16 @@
-text3
+case class User(name: String, email: String, age: Int)
+
+def validateEmail(email: String): Either[String, String] =
+  Either.cond(email.contains("@"), email, "Invalid email address")
+
+def validateAge(age: Int): Either[String, Int] =
+  Either.cond(age >= 18, age, "User must be at least 18")
+
+def createUser(name: String, email: String, age: Int): Either[String, User] =
+  for
+    validEmail <- validateEmail(email)
+    validAge <- validateAge(age)
+  yield User(name, validEmail, validAge)
+
+val result = createUser("Alice", "alice@example.com", 25)
+result.fold(println, user => println(s"Welcome, ${user.name}!"))

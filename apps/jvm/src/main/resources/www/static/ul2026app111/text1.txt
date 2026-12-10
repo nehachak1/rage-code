@@ -1,3 +1,17 @@
-Hello this is text2
-AWSTemplateFormatVersion: "2010-09-09
-VEry good text
+def wordFrequency(text: String): List[(String, Int)] =
+  text.toLowerCase
+    .split("[^a-z]+")
+    .filter(_.nonEmpty)
+    .groupBy(identity)
+    .view
+    .mapValues(_.length)
+    .toList
+    .sortBy { case (word, count) => (-count, word) }
+
+val paragraph =
+  "Functional programming makes code easier to reason about"
+
+val frequencies = wordFrequency(paragraph)
+frequencies.foreach { case (word, count) =>
+  println(s"$word appears $count times")
+}

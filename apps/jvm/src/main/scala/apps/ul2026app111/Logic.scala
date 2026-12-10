@@ -18,13 +18,14 @@ class Logic extends StateMachine[Event, State, View] {
 
   override def wire: AppWire[Event, View] = Wire 
 
+  val codeSnippetSelector = CodeSnippetSelector(AppConfigLoader.config.codeSnippetsNum)
 
   def newInGameState(players: Seq[UserId], config: AppConfig = AppConfigLoader.config): State =
     Phase.InGame(
       players.map((_, PlayerData(List(), 0))).toMap,
       GlobalData(
         players.map((_, 0)).toMap,
-        CodeSnippetSelector.nextSnippet
+        codeSnippetSelector.nextSnippet
       ),
       config
     )
