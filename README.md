@@ -40,7 +40,7 @@ The core loop combines fast, syntax-heavy typing with urgent replies. A live pro
 2. Each player opens the instance link and joins using one of those IDs.
 3. Players mark themselves ready. Start the game once everyone is ready.
 4. Type the displayed code. Completed lines are checked as you go.
-5. Open **Messages**, choose an opponent, and copy the displayed prompt exactly to send a sabotage message.
+5. Open **Messages**, choose an opponent, and type the displayed prompt exactly to send a sabotage message. Copy and paste are disabled in the prompt field.
 6. If you receive a message, open it from the notification or the Messages button and choose a reply before the timer expires.
 7. Finish the snippet first to win.
 
@@ -65,7 +65,7 @@ sbt packageForDeployment
 
 The app configuration is at [`apps/jvm/src/main/resources/www/static/ul2026app111/app-config.json`](apps/jvm/src/main/resources/www/static/ul2026app111/app-config.json). It defines player limits, challenge duration, UI labels, and sabotage templates. Each template contains a prompt, reply options, and a zero-based `correctResponseId`. Keep that ID within the options array.
 
-Code snippets live in `apps/jvm/src/main/resources/www/static/ul2026app111/textN.txt`. The selector reads the `texts_num` value in `config.properties` and expects numbered files from `text0.txt` through `text{texts_num - 1}.txt`. Update the count whenever snippets are added or removed.
+Code snippets live in `apps/jvm/src/main/resources/www/static/ul2026app111/textN.txt`. The selector reads `codeSnippetsNum` from `app-config.json` and expects numbered files from `text0.txt` through `text{codeSnippetsNum - 1}.txt`. Update the count whenever snippets are added or removed.
 
 The UI stylesheet is `apps/jvm/src/main/resources/www/static/ul2026app111/ui.css`.
 
