@@ -248,6 +248,10 @@ class MessengerPanel(
         )
       case None =>
         val template = config.templates(templateIndex)
+        val liveDraft = Option(org.scalajs.dom.document.getElementById("sabotage-draft"))
+          .map(_.asInstanceOf[HTMLTextAreaElement].value)
+          .getOrElse(messageDraft)
+        messageDraft = liveDraft
         val sendButtonClick = onclick := { () =>
           chosenTarget.foreach { player =>
             nextChallengeId += 1
@@ -263,14 +267,17 @@ class MessengerPanel(
               el.asInstanceOf[HTMLElement].scrollTop = 0
               el.asInstanceOf[HTMLElement].scrollLeft = 0
             }
-            Option(org.scalajs.dom.document.getElementById("sabotage-draft"))
-              .foreach(_.asInstanceOf[HTMLTextAreaElement].value = "")
+            Option(org.scalajs.dom.document.getElementById("sabotage-draft")).foreach { el =>
+              val ta = el.asInstanceOf[HTMLTextAreaElement]
+              ta.value = ""
+              ta.textContent = ""
+            }
             Option(org.scalajs.dom.document.getElementById("send-sabotage"))
               .foreach(_.asInstanceOf[HTMLButtonElement].disabled = true)
           }
         }
         val sendButton =
-          if messageDraft != template.prompt || chosenTarget.isEmpty then
+          if liveDraft != template.prompt || chosenTarget.isEmpty then
             button(
               disabled := true,
               id := "send-sabotage",
@@ -303,7 +310,6 @@ class MessengerPanel(
               textarea(
                 id := "sabotage-draft",
                 cls := "sabotage-draft",
-                value := messageDraft,
                 oncopy := { (e: DomEvent) => e.preventDefault() },
                 oncut := { (e: DomEvent) => e.preventDefault() },
                 onpaste := { (e: DomEvent) => e.preventDefault() },
@@ -318,7 +324,8 @@ class MessengerPanel(
                     el.asInstanceOf[HTMLElement].scrollTop = ta.scrollTop
                     el.asInstanceOf[HTMLElement].scrollLeft = ta.scrollLeft
                   }
-                }
+                }, 
+                liveDraft
               )
             ),
             sendButton
