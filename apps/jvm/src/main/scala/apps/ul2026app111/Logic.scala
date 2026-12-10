@@ -71,7 +71,7 @@ class Logic extends StateMachine[Event, State, View] {
     event match
       case InGameEvent.CodeLineSubmit(submittedLine) => 
         val currentLineIndex = playerData(userId).currentLine
-        if currentLineIndex >= 0 && currentLineIndex < globalData.text.length then 
+        if !(currentLineIndex >= 0 && currentLineIndex < globalData.text.length) then 
           throw AppException("Current line must be within the code snippet")
 
         if globalData.text(currentLineIndex) == submittedLine then
