@@ -120,6 +120,17 @@ class MessengerPanel(
       )
     )
 
+  private def renderDraftColors(draft: String, prompt: String): Frag =
+    val matchingCount = draft.zip(prompt).takeWhile((a, b) => a == b).length
+    val correctPart = draft.take(matchingCount)
+    val wrongPart = draft.drop(matchingCount)
+    val remainingPart = prompt.drop(draft.length)
+    frag(
+      span(cls := "char-correct", correctPart),
+      if wrongPart.nonEmpty then span(cls := "char-wrong", wrongPart) else frag(),
+      span(cls := "char-ghost", remainingPart)
+    )
+
   def render(
       playerData: PlayerData,
       globalData: GlobalData,
@@ -245,10 +256,15 @@ class MessengerPanel(
             ))
             messageDraft = ""
             selectedTemplate = Some(Random.nextInt(config.templates.length))
+            val nextPrompt = config.templates(selectedTemplate.get).prompt
+            Option(org.scalajs.dom.document.getElementById("sabotage-draft-overlay")).foreach { el =>
+              el.innerHTML = ""
+              el.appendChild(renderDraftColors("", nextPrompt).render)
+              el.asInstanceOf[HTMLElement].scrollTop = 0
+              el.asInstanceOf[HTMLElement].scrollLeft = 0
+            }
             Option(org.scalajs.dom.document.getElementById("sabotage-draft"))
               .foreach(_.asInstanceOf[HTMLTextAreaElement].value = "")
-            Option(org.scalajs.dom.document.getElementById("sabotage-prompt"))
-              .foreach(_.textContent = config.templates(selectedTemplate.get).prompt)
             Option(org.scalajs.dom.document.getElementById("send-sabotage"))
               .foreach(_.asInstanceOf[HTMLButtonElement].disabled = true)
           }
@@ -275,24 +291,40 @@ class MessengerPanel(
           div(
             cls := "send-panel",
             div(cls := "send-label", label(config, "sendPrompt")),
-            div(id := "sabotage-prompt", cls := "sabotage-prompt", template.prompt),
             div(
               cls := "send-input-row",
+              div(
+                cls := "sabotage-editor-box",
+                div(
+                  id := "sabotage-draft-overlay",
+                  cls := "sabotage-draft-overlay",
+                  renderDraftColors(messageDraft, template.prompt)
+                ),
               textarea(
                 id := "sabotage-draft",
                 cls := "sabotage-draft",
                 value := messageDraft,
-                placeholder := label(config, "inputPlaceholder"),
+                oncopy := { (e: DomEvent) => e.preventDefault() },
+                oncut := { (e: DomEvent) => e.preventDefault() },
+                onpaste := { (e: DomEvent) => e.preventDefault() },
                 oninput := { (e: DomEvent) =>
-                  messageDraft = e.target.asInstanceOf[HTMLTextAreaElement].value
+                  val ta = e.target.asInstanceOf[HTMLTextAreaElement]
+                  messageDraft = ta.value
                   Option(org.scalajs.dom.document.getElementById("send-sabotage"))
                     .foreach(_.asInstanceOf[HTMLButtonElement].disabled = messageDraft != template.prompt)
+                  Option(org.scalajs.dom.document.getElementById("sabotage-draft-overlay")).foreach { el =>
+                    el.innerHTML = ""
+                    el.appendChild(renderDraftColors(messageDraft, template.prompt).render)
+                    el.asInstanceOf[HTMLElement].scrollTop = ta.scrollTop
+                    el.asInstanceOf[HTMLElement].scrollLeft = ta.scrollLeft
+                  }
                 }
-              ),
-              sendButton
-            )
+              )
+            ),
+            sendButton
           )
         )
+      )
 
     val title = formatLabel(
       config,
