@@ -246,6 +246,11 @@ class MessengerPanel(
             label(config, "secondsLeft")
           )
         )
+      case None if playerData.hasPendingOutgoingChallenge =>
+        div(
+          cls := "message-content",
+          div(cls := "pending-challenge", label(config, "pendingChallenge"))
+        )
       case None =>
         val template = config.templates(templateIndex)
         val liveDraft = Option(org.scalajs.dom.document.getElementById("sabotage-draft"))

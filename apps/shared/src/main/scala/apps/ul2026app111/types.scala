@@ -177,7 +177,8 @@ case class PlayerData(
   */
 case class PlayerDataView(
     challenges: List[ChallengeView],
-    currentLine: Int
+    currentLine: Int,
+    hasPendingOutgoingChallenge: Boolean
 )
 
 /**

@@ -80,7 +80,11 @@ object Wire extends AppWire[Event, View] {
             config = appConfigViewFormat.decode(json("config")).get
           )
           case "InGame" => PhaseView.InGame(
-            playerData = PlayerDataView(json("challenges").arr.toList.map(challengeViewFormat.decode(_).get), json("currentLine").num.toInt),
+            playerData = PlayerDataView(
+              challenges = json("challenges").arr.toList.map(challengeViewFormat.decode(_).get),
+              currentLine = json("currentLine").num.toInt,
+              hasPendingOutgoingChallenge = json("hasPendingOutgoingChallenge").bool
+            ),
             globalData = GlobalData(progress =  json("progress").obj.map((k,v ) => (k, v.num.toInt)).toMap, text = json("text").arr.map(_.str).toList),
             config = appConfigViewFormat.decode(json("config")).get
             )
@@ -100,6 +104,7 @@ object Wire extends AppWire[Event, View] {
               challengeViewFormat.encode(_)
             ),
             "currentLine" -> playerData.currentLine,
+            "hasPendingOutgoingChallenge" -> playerData.hasPendingOutgoingChallenge,
             "progress" -> globalData.progress,
             "text" -> globalData.text,
             "config" -> appConfigViewFormat.encode(config)

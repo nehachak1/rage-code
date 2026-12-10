@@ -108,6 +108,8 @@ class Logic extends StateMachine[Event, State, View] {
         else
           Seq()
       case InGameEvent.ChallengeAttempt(target, msgId, msgLine) =>
+        if playerData.values.exists(_.challenges.exists(_.sender == userId)) then
+          throw AppException(config.labels("errorPendingChallenge"))
         val template = config.templates.find(_.prompt == msgLine.trim)
           .getOrElse(throw AppException(config.labels("errorInvalidPrompt")))
         if target == userId || !playerData.contains(target) then // the sender cannot target themselves
@@ -235,7 +237,8 @@ class Logic extends StateMachine[Event, State, View] {
             options = challenge.options,
             timeDue = challenge.timeDue
           )),
-          currentLine = privatePlayerData.currentLine
+          currentLine = privatePlayerData.currentLine,
+          hasPendingOutgoingChallenge = playerData.values.exists(_.challenges.exists(_.sender == userId))
         )
         PhaseView.InGame(playerDataView, globalData, toConfigView(config))
       case Phase.GameOver(winner, scores, config) =>

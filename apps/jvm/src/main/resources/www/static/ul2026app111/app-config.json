@@ -135,6 +135,8 @@
     "secondsLeft": " seconds left",
     "windowTitle": "{app} - {state}",
     "sendPrompt": "Type this phrase to send sabotage text:",
+    "pendingChallenge": "Your sabotage challenge is awaiting a reply. You can send another after it is resolved.",
+    "errorPendingChallenge": "You already have a sabotage challenge awaiting a reply.",
     "inputPlaceholder": "Type the phrase exactly",
     "sendButton": ">>",
     "appTitle": "Rage Code",
