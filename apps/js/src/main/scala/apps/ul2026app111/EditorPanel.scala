@@ -39,7 +39,7 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
         whichLine = 0
         alreadySubmitted = false
     
-    private def renderCodelines(globalData: GlobalData, playerData: PlayerData): Frag =
+    private def renderCodelines(globalData: GlobalData, playerData: PlayerDataView): Frag =
          val currentIdx = playerData.currentLine
 
          div(
@@ -63,7 +63,7 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
 
          )
 
-    private def refreshCodeLines (globalData: GlobalData, playerData: PlayerData): Unit =
+    private def refreshCodeLines (globalData: GlobalData, playerData: PlayerDataView): Unit =
         Option(dom.document.getElementById("code-editor-lines")).foreach{ container =>
             container.innerHTML = ""
             container.replaceWith(renderCodelines(globalData, playerData).render)
@@ -74,7 +74,7 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
             alreadySubmitted = true
             sendEvent(Event.InGame(InGameEvent.CodeLineSubmit(typedLine)))
 
-    private def handleKeyDown(e: KeyboardEvent, globalData: GlobalData, playerData: PlayerData): Unit =
+    private def handleKeyDown(e: KeyboardEvent, globalData: GlobalData, playerData: PlayerDataView): Unit =
         val lineIdx = playerData.currentLine
         if lineIdx >= globalData.text.length then return
         val targetLine = globalData.text(lineIdx)
@@ -109,9 +109,9 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
             case _=> ()
     
     def render(
-        playerData: PlayerData,
+        playerData: PlayerDataView,
         globalData: GlobalData,
-        config: AppConfig,
+        config: AppConfigView,
         scoreBars: Frag,
         clockText: String,
         onOpenMessenger: () => Unit

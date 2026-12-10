@@ -13,7 +13,7 @@ object ScoreboardPanel:
       userId: UserId,
       progress: Map[UserId, Int],
       text: List[String],
-      config: AppConfig
+      config: AppConfigView
   ): Frag =
     val rankedPlayers = progress.keys.toSeq.sortBy(player => -progress(player))
     val leader = rankedPlayers.headOption.filter(player => progress(player) > 0)

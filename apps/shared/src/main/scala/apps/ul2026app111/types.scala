@@ -80,6 +80,16 @@ case class Challenge(
     timeDue: Date
 )
 
+/** Challenge data safe to send to the player receiving it. */
+case class ChallengeView(
+    sender: UserId,
+    target: UserId,
+    messageId: Int,
+    message: String,
+    options: List[String],
+    timeDue: Date
+)
+
 /**
  * Defines a reusable template for generating challenges.
  *
@@ -95,6 +105,9 @@ case class SabotageTemplate(
     options: List[String],
     correctResponseId: Int
 )
+
+/** Sabotage template data safe to send to clients. */
+case class SabotageTemplateView(prompt: String, options: List[String])
 
 /**
  * Contains the application-wide configuration used by the game.
@@ -128,6 +141,21 @@ case class AppConfig(
     labels: Map[String, String]
 )
 
+/** Public configuration sent to clients, with answer keys omitted. */
+case class AppConfigView(
+    appName: String,
+    appDescription: String,
+    year: Int,
+    challengeDurationMillis: Int,
+    minimumPlayers: Int,
+    maximumPlayers: Int,
+    codeSnippetsNum: Int,
+    clockUpdateIntervalMillis: Int,
+    countdownUpdateIntervalMillis: Int,
+    templates: List[SabotageTemplateView],
+    labels: Map[String, String]
+)
+
 /**
  * Stores the game data specific to an individual player.
  *
@@ -136,6 +164,12 @@ case class AppConfig(
  */
 case class PlayerData(
     challenges: List[Challenge],
+    currentLine: Int
+)
+
+/** Per-player data safe to include in that player's client view. */
+case class PlayerDataView(
+    challenges: List[ChallengeView],
     currentLine: Int
 )
 
@@ -155,9 +189,9 @@ case class GlobalData(
  * 
  */
 enum PhaseView:
-  case MainMenu(ready: Map[UserId, Boolean], config: AppConfig)
-  case InGame(playerData: PlayerData, globalData: GlobalData, config: AppConfig)
-  case GameOver(winner: UserId, scores: Map[UserId, Int], config: AppConfig)
+  case MainMenu(ready: Map[UserId, Boolean], config: AppConfigView)
+  case InGame(playerData: PlayerDataView, globalData: GlobalData, config: AppConfigView)
+  case GameOver(winner: UserId, scores: Map[UserId, Int], config: AppConfigView)
 
 /**
  * Represents the complete internal state of the game state machine.

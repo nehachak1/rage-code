@@ -77,17 +77,17 @@ object Wire extends AppWire[Event, View] {
         json("phase").str match
           case "MainMenu" => PhaseView.MainMenu(
             ready = json("ready").obj.map((k,v) => (k, v.bool)).toMap,
-            config = appConfigFormat.decode(json("config")).get
+            config = appConfigViewFormat.decode(json("config")).get
           )
           case "InGame" => PhaseView.InGame(
-            playerData = PlayerData(json("challenges").arr.toList.map(challengeFormat.decode(_).get), json("currentLine").num.toInt),
+            playerData = PlayerDataView(json("challenges").arr.toList.map(challengeViewFormat.decode(_).get), json("currentLine").num.toInt),
             globalData = GlobalData(progress =  json("progress").obj.map((k,v ) => (k, v.num.toInt)).toMap, text = json("text").arr.map(_.str).toList),
-            config = appConfigFormat.decode(json("config")).get
+            config = appConfigViewFormat.decode(json("config")).get
             )
           case "GameOver" => PhaseView.GameOver(
             json("winner").str,
             json("scores").obj.map((k, v) => (k, v.num.toInt)).toMap,
-            appConfigFormat.decode(json("config")).get
+            appConfigViewFormat.decode(json("config")).get
           ) 
       }
 
@@ -97,32 +97,32 @@ object Wire extends AppWire[Event, View] {
           ujson.Obj(
             "phase" -> "InGame",
             "challenges" -> playerData.challenges.map(
-              challengeFormat.encode(_)
+              challengeViewFormat.encode(_)
             ),
             "currentLine" -> playerData.currentLine,
             "progress" -> globalData.progress,
             "text" -> globalData.text,
-            "config" -> appConfigFormat.encode(config)
+            "config" -> appConfigViewFormat.encode(config)
             )
         case PhaseView.GameOver(winner, scores, config) =>
           ujson.Obj(
             "phase" -> "GameOver",
             "winner" -> winner,
             "scores" -> scores,
-            "config" -> appConfigFormat.encode(config)
+            "config" -> appConfigViewFormat.encode(config)
           )
         case PhaseView.MainMenu(ready, config) =>
           ujson.Obj(
             "phase" -> "MainMenu",
             "ready" -> ready,
-            "config" -> appConfigFormat.encode(config)
+            "config" -> appConfigViewFormat.encode(config)
           )
   }
 
-  object appConfigFormat extends WireFormat[AppConfig] {
-    override def decode(json: Value): Try[AppConfig] =
+  object appConfigViewFormat extends WireFormat[AppConfigView] {
+    override def decode(json: Value): Try[AppConfigView] =
       Try {
-        AppConfig(
+        AppConfigView(
           appName = json("appName").str,
           appDescription = json("appDescription").str,
           year = json("year").num.toInt,
@@ -133,17 +133,16 @@ object Wire extends AppWire[Event, View] {
           clockUpdateIntervalMillis = json("clockUpdateIntervalMillis").num.toInt,
           countdownUpdateIntervalMillis = json("countdownUpdateIntervalMillis").num.toInt,
           templates = json("templates").arr.toList.map { template =>
-            SabotageTemplate(
+            SabotageTemplateView(
               prompt = template("prompt").str,
-              options = template("options").arr.map(_.str).toList,
-              correctResponseId = template("correctResponseId").num.toInt
+              options = template("options").arr.map(_.str).toList
             )
           },
           labels = json("labels").obj.map((key, value) => (key, value.str)).toMap
         )
       }
 
-    override def encode(config: AppConfig): Value =
+    override def encode(config: AppConfigView): Value =
       ujson.Obj(
         "appName" -> config.appName,
         "appDescription" -> config.appDescription,
@@ -157,34 +156,31 @@ object Wire extends AppWire[Event, View] {
         "templates" -> config.templates.map { template =>
           ujson.Obj(
             "prompt" -> template.prompt,
-            "options" -> template.options,
-            "correctResponseId" -> template.correctResponseId
+            "options" -> template.options
           )
         },
         "labels" -> config.labels
       )
   }
 
-  object challengeFormat extends WireFormat[Challenge] {
-    override def encode(t: Challenge): Value =
+  object challengeViewFormat extends WireFormat[ChallengeView] {
+    override def encode(t: ChallengeView): Value =
       ujson.Obj(
         "sender" -> t.sender,
         "target" -> t.target,
         "messageId" -> t.messageId,
         "message" -> t.message,
         "options" -> t.options,
-        "correctResponseId" -> t.correctResponseId,
         "timeDue" -> t.timeDue.getTime.toDouble
       )
-    override def decode(json: Value): Try[Challenge] =
+    override def decode(json: Value): Try[ChallengeView] =
       Try {
-        Challenge(
+        ChallengeView(
           sender = json("sender").str,
           target = json("target").str,
           messageId = json("messageId").num.toInt,
           message = json("message").str,
           options = json("options").arr.map(_.str).toList,
-          correctResponseId = json("correctResponseId").num.toInt,
           timeDue = new Date(json("timeDue").num.toLong)
         )
       }

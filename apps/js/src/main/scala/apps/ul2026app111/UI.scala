@@ -39,12 +39,12 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
   private val editorPanel = new EditorPanel(userId, sendEvent)
   private val messengerPanel = new MessengerPanel(userId, sendEvent, editorPanel)
   private var showMessenger = false
-  private var lastInGameView: Option[(PlayerData, GlobalData, AppConfig)] = None
+  private var lastInGameView: Option[(PlayerDataView, GlobalData, AppConfigView)] = None
 
-  private def label(config: AppConfig, key: String): String =
+  private def label(config: AppConfigView, key: String): String =
     config.labels.getOrElse(key, throw IllegalStateException(s"Missing UI label: $key"))
 
-  private def formatLabel(config: AppConfig, key: String, values: (String, String)*): String =
+  private def formatLabel(config: AppConfigView, key: String, values: (String, String)*): String =
     values.foldLeft(label(config, key)) { case (text, (name, value)) =>
       text.replace(s"{$name}", value)
     }
@@ -53,7 +53,7 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
     if enabled then element.classList.add(className)
     else element.classList.remove(className)
 
-  private def clockText(config: AppConfig): String =
+  private def clockText(config: AppConfigView): String =
     val now = new js.Date()
     val hour24 = now.getHours().toInt
     val hour12 = if hour24 % 12 == 0 then 12 else hour24 % 12
@@ -61,7 +61,7 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
     val meridiem = if hour24 < 12 then label(config, "clockAm") else label(config, "clockPm")
     f"$hour12:$minute%02d $meridiem%s"
 
-  private def ensureClock(config: AppConfig): Unit =
+  private def ensureClock(config: AppConfigView): Unit =
     if clockInterval.isEmpty then
       clockInterval = Some(org.scalajs.dom.window.setInterval(
         () =>
@@ -115,7 +115,7 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
     countdownInterval = None
     scheduledChallenge = None
 
-  private def scheduleChallengeTimeout(challenge: Challenge, config: AppConfig): Unit =
+  private def scheduleChallengeTimeout(challenge: ChallengeView, config: AppConfigView): Unit =
     if scheduledChallenge != Some(challenge.messageId) then
       clearChallengeTimers()
       scheduledChallenge = Some(challenge.messageId)
@@ -148,7 +148,7 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
     }
     if !openMessenger then editorPanel.focusEditor()
 
-  private def renderInGame(playerData: PlayerData, globalData: GlobalData, config: AppConfig): Frag=
+  private def renderInGame(playerData: PlayerDataView, globalData: GlobalData, config: AppConfigView): Frag=
     val isFirstRender = lastInGameView.isEmpty
     lastInGameView = Some((playerData, globalData, config))
     playerData.challenges.headOption match

@@ -16,10 +16,10 @@ class MessengerPanel(
   private var selectedTemplate: Option[Int] = None
   private var nextChallengeId = Random.nextInt(Int.MaxValue)
 
-  private def label(config: AppConfig, key: String): String =
+  private def label(config: AppConfigView, key: String): String =
     config.labels.getOrElse(key, throw IllegalStateException(s"Missing UI label: $key"))
 
-  private def formatLabel(config: AppConfig, key: String, values: (String, String)*): String =
+  private def formatLabel(config: AppConfigView, key: String, values: (String, String)*): String =
     values.foldLeft(label(config, key)) { case (text, (name, value)) =>
       text.replace(s"{$name}", value)
     }
@@ -32,7 +32,7 @@ class MessengerPanel(
       title: String,
       content: Frag,
       messageCount: Int,
-      config: AppConfig,
+      config: AppConfigView,
       incomingMessage: Boolean,
       maximized: Boolean,
       minimized: Boolean,
@@ -132,9 +132,9 @@ class MessengerPanel(
     )
 
   def render(
-      playerData: PlayerData,
+      playerData: PlayerDataView,
       globalData: GlobalData,
-      config: AppConfig,
+      config: AppConfigView,
       maximized: Boolean,
       minimized: Boolean,
       startMenuVisible: Boolean,
@@ -233,7 +233,7 @@ class MessengerPanel(
                 cls := "reply-option",
                 formatLabel(config, "option", "index" -> (index + 1).toString, "answer" -> answer),
                 onclick := { () =>
-                  if index != challenge.correctResponseId then editorPanel.clearCurrentInput()
+                  editorPanel.clearCurrentInput()
                   sendEvent(Event.InGame(InGameEvent.ChallengeResponse(challenge.messageId, index)))
                 }
               )

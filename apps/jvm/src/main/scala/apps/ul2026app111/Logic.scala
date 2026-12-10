@@ -174,12 +174,39 @@ class Logic extends StateMachine[Event, State, View] {
     state match
       case Phase.MainMenu(ready, config) => 
         require(ready.contains(userId), "Player must exist in the game state")
-        PhaseView.MainMenu(ready, config)
+        PhaseView.MainMenu(ready, toConfigView(config))
       case Phase.InGame(playerData, globalData, config) =>
         require(playerData.contains(userId), "Player must exist in the game state")
-        PhaseView.InGame(playerData(userId), globalData, config)
+        val privatePlayerData = playerData(userId)
+        val playerDataView = PlayerDataView(
+          challenges = privatePlayerData.challenges.map(challenge => ChallengeView(
+            sender = challenge.sender,
+            target = challenge.target,
+            messageId = challenge.messageId,
+            message = challenge.message,
+            options = challenge.options,
+            timeDue = challenge.timeDue
+          )),
+          currentLine = privatePlayerData.currentLine
+        )
+        PhaseView.InGame(playerDataView, globalData, toConfigView(config))
       case Phase.GameOver(winner, scores, config) =>
         require(scores.contains(userId), "Player must exist in the game state")
-         PhaseView.GameOver(winner, scores, config)
+        PhaseView.GameOver(winner, scores, toConfigView(config))
+
+  private def toConfigView(config: AppConfig): AppConfigView =
+    AppConfigView(
+      appName = config.appName,
+      appDescription = config.appDescription,
+      year = config.year,
+      challengeDurationMillis = config.challengeDurationMillis,
+      minimumPlayers = config.minimumPlayers,
+      maximumPlayers = config.maximumPlayers,
+      codeSnippetsNum = config.codeSnippetsNum,
+      clockUpdateIntervalMillis = config.clockUpdateIntervalMillis,
+      countdownUpdateIntervalMillis = config.countdownUpdateIntervalMillis,
+      templates = config.templates.map(template => SabotageTemplateView(template.prompt, template.options)),
+      labels = config.labels
+    )
 
 }
