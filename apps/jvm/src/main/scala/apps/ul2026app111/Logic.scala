@@ -21,6 +21,9 @@ class Logic extends StateMachine[Event, State, View] {
   val codeSnippetSelector = CodeSnippetSelector(AppConfigLoader.config.codeSnippetsNum)
 
   def newInGameState(players: Seq[UserId], config: AppConfig = AppConfigLoader.config): State =
+    require(players.distinct.size == players.size, "Players must be unique")
+    require(players.size >= config.minimumPlayers, "Not enough players")
+    require(players.size <= config.maximumPlayers, "Too many players")
     Phase.InGame(
       players.map((_, PlayerData(List(), 0))).toMap,
       GlobalData(
@@ -29,7 +32,11 @@ class Logic extends StateMachine[Event, State, View] {
       ),
       config
     )
+
   def mainMenuState(players: Seq[UserId], config: AppConfig): State =
+    require(players.distinct.size == players.size, "Players must be unique")
+    require(players.size >= config.minimumPlayers, "Not enough players")
+    require(players.size <= config.maximumPlayers, "Too many players")
     Phase.MainMenu(players.map((_, false)).toMap, config)
 
   override def init(clients: Seq[UserId]): State = mainMenuState(clients, AppConfigLoader.config)
@@ -46,7 +53,7 @@ class Logic extends StateMachine[Event, State, View] {
         case MainMenuEvent.StartGame =>
           val playerCount = ready.size
           if playerCount < config.minimumPlayers || playerCount > config.maximumPlayers ||
-            !ready.values.forall(identity)
+            !ready.values.forall(identity) //all players must be ready
           then throw AppException(config.labels("errorStartRequirements"))
           Seq(Action.Render(newInGameState(ready.keys.toSeq, config)))
         case MainMenuEvent.ChangeReadyStatus(isReady) =>
@@ -60,16 +67,20 @@ class Logic extends StateMachine[Event, State, View] {
       userId: UserId
   ): Try[Seq[Action[State]]] =
     Try {
+    require(playerData.contains(userId), "Player must exist in the game state")
     event match
-      case InGameEvent.CodeLineSubmit(line) => 
-        val currentLine = playerData(userId).currentLine
-        if currentLine < globalData.text.length && globalData.text(currentLine) == line then
+      case InGameEvent.CodeLineSubmit(submittedLine) => 
+        val currentLineIndex = playerData(userId).currentLine
+        if currentLineIndex >= 0 && currentLineIndex < globalData.text.length then 
+          throw AppException("Current line must be within the code snippet")
+
+        if globalData.text(currentLineIndex) == submittedLine then
           val updatedProgress =
-            globalData.progress + ((userId, globalData.progress(userId) + line.length))
-          if currentLine == globalData.text.length - 1 then
+            globalData.progress + ((userId, globalData.progress(userId) + submittedLine.length))
+          if currentLineIndex == globalData.text.length - 1 then //player has completed the last line, the game ends
             Seq(Action.Render(Phase.GameOver(userId, updatedProgress, config)))
           else 
-            val newPlayerData = playerData + ((userId, playerData(userId).copy(currentLine = currentLine + 1)))
+            val newPlayerData = playerData + ((userId, playerData(userId).copy(currentLine = currentLineIndex + 1)))
             val newGlobalData = globalData.copy(progress = updatedProgress)
             Seq(Action.Render(Phase.InGame(playerData = newPlayerData, globalData = newGlobalData, config = config)))
         else
@@ -77,7 +88,7 @@ class Logic extends StateMachine[Event, State, View] {
       case InGameEvent.ChallengeAttempt(target, msgId, msgLine) =>
         val template = config.templates.find(_.prompt == msgLine.trim)
           .getOrElse(throw AppException(config.labels("errorInvalidPrompt")))
-        if target == userId || !playerData.contains(target) then
+        if target == userId || !playerData.contains(target) then // the sender cannot target themselves
           throw AppException(config.labels("errorInvalidTarget"))
         val challenge = Challenge(
           sender = userId,
@@ -97,6 +108,11 @@ class Logic extends StateMachine[Event, State, View] {
         resolveChallenge(playerData, globalData, config, userId, challengeId, -1)
     }
 
+  private def reduceValue(cond: Boolean, currentValue: Int, lostValue: Int): Int =
+    require(lostValue >= 0, "Lost value must be nonnegative")
+    if cond then math.max(0, currentValue - lostValue) else currentValue
+      .ensuring(_ >= 0, "New value cannot be negative")
+
   private def resolveChallenge(
       playerData: Map[UserId, PlayerData],
       globalData: GlobalData,
@@ -105,25 +121,23 @@ class Logic extends StateMachine[Event, State, View] {
       challengeId: Int,
       responseId: Int
   ): Seq[Action[State]] =
-    val current = playerData(userId)
-    current.challenges.find(_.messageId == challengeId) match
+    require(playerData.contains(userId), "Player must exist in the game state")
+    val currentPlayerData = playerData(userId)
+    currentPlayerData.challenges.find(_.messageId == challengeId) match
       case None => Seq()
       case Some(challenge) =>
         val now = System.currentTimeMillis()
-        if responseId < 0 && now < challenge.timeDue.getTime then return Seq()
-        val remaining = current.challenges.filterNot(_.messageId == challengeId)
+        if responseId < 0 && now < challenge.timeDue.getTime then return Seq() // Ignore timeout events that arrive before the challenge deadline.
         val answeredInTime = now <= challenge.timeDue.getTime
         val answeredCorrectly = answeredInTime && responseId == challenge.correctResponseId
-        val updatedCurrentLine =
-          if answeredCorrectly then current.currentLine
-          else math.max(0, current.currentLine - 1)
-        val lostProgress =
-          if answeredCorrectly || current.currentLine == 0 then 0
-          else globalData.text(current.currentLine - 1).length
-        val updatedPlayer = current.copy(challenges = remaining, currentLine = updatedCurrentLine)
+        val updatedCurrentLine = reduceValue(!answeredCorrectly, currentPlayerData.currentLine, 1) // incorrect/late answer is penalized by removing 1 line (if user is not on first line) 
+        val updatedPlayerProgress = reduceValue(!answeredCorrectly, globalData.progress(userId), // also lose progress on the scoreboard
+         if currentPlayerData.currentLine == 0 then 0 else globalData.text(currentPlayerData.currentLine - 1).length)
+
+        val remaining = currentPlayerData.challenges.filterNot(_.messageId == challengeId) //remove current resloved challenge
+        val updatedPlayer = currentPlayerData.copy(challenges = remaining, currentLine = updatedCurrentLine)
         val updatedPlayers = playerData + ((userId, updatedPlayer))
-        val updatedProgress =
-          globalData.progress + ((userId, math.max(0, globalData.progress(userId) - lostProgress)))
+        val updatedProgress = globalData.progress + ((userId, updatedPlayerProgress))
         Seq(Action.Render(Phase.InGame(updatedPlayers, globalData.copy(progress = updatedProgress), config)))
   def processGameOverEvent(
       winner: UserId,
@@ -158,9 +172,14 @@ class Logic extends StateMachine[Event, State, View] {
 
   override def project(state: State)(userId: UserId): View =
     state match
-      case Phase.MainMenu(ready, config) => PhaseView.MainMenu(ready, config)
+      case Phase.MainMenu(ready, config) => 
+        require(ready.contains(userId), "Player must exist in the game state")
+        PhaseView.MainMenu(ready, config)
       case Phase.InGame(playerData, globalData, config) =>
+        require(playerData.contains(userId), "Player must exist in the game state")
         PhaseView.InGame(playerData(userId), globalData, config)
-      case Phase.GameOver(winner, scores, config) => PhaseView.GameOver(winner, scores, config)
+      case Phase.GameOver(winner, scores, config) =>
+        require(scores.contains(userId), "Player must exist in the game state")
+         PhaseView.GameOver(winner, scores, config)
 
 }
