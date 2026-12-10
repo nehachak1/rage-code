@@ -114,7 +114,10 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
         config: AppConfigView,
         scoreBars: Frag,
         clockText: String,
-        onOpenMessenger: () => Unit
+        onOpenMessenger: () => Unit,
+        startMenuVisible: Boolean,
+        onToggleStartMenu: () => Unit,
+        onOpenMessagesFromStartMenu: () => Unit
     ): Frag = 
         syncWithServer(playerData.currentLine)
 
@@ -129,6 +132,14 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
         val remainingSeconds = incoming.map{ c => 
             math.max(0, math.ceil((c.timeDue.getTime-System.currentTimeMillis()).toDouble/1000).toInt)
             }
+        val trayContent = remainingSeconds match
+            case Some(secs) =>
+                div(
+                    cls:= "taskbar-warning-tray",
+                    span(s"${config.labels("incomingTitleIcon")} "),
+                    span(id:= "challenge-countdown", secs.toString)
+                )
+            case None => div(id := "desktop-clock", cls:= "desktop-clock", clockText)
 
         div(
             cls:= "desktop-shell",
@@ -180,7 +191,11 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
             ), 
             div(
                 cls:= "taskbar",
-                button(cls:= "taskbar-button", config.labels("startButton")),
+                button(
+                    cls:= "taskbar-button",
+                    config.labels("startButton"),
+                    onclick:= {()=> onToggleStartMenu()}
+                ),
                 button(
                     cls:= "editor-tab is-active",
                     config.labels("editorButton"),
@@ -191,15 +206,16 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
                     messagesLabel,
                     onclick:= {()=> onOpenMessenger()}
                 ),
-                remainingSeconds match
-                    case Some(secs) => 
-                        div(
-                            cls:= "taskbar-warning-tray",
-                            span(s"${config.labels("incomingTitleIcon")} "),
-                            span(id:= "challenge-countdown", secs.toString)
-                        )
-                    case None => 
-                        div(id := "desktop-clock", cls:= "desktop-clock", clockText)
+                trayContent,
+                div(
+                    id := "start-menu",
+                    cls := (if startMenuVisible then "start-menu is-open" else "start-menu"),
+                    button(
+                        cls := "start-menu-button",
+                        config.labels("openMessages"),
+                        onclick := {()=> onOpenMessagesFromStartMenu()}
+                    )
+                )
             )
 
         )

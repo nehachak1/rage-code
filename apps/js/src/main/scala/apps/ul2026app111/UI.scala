@@ -182,7 +182,13 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         config = config,
         scoreBars = ScoreboardPanel.render(userId, globalData.progress, globalData.text, config),
         clockText= clockText(config),
-        onOpenMessenger = () => switchApp(true)
+        onOpenMessenger = () => switchApp(true),
+        startMenuVisible = startMenuVisible,
+        onToggleStartMenu = () => toggleStartMenu(),
+        onOpenMessagesFromStartMenu = () => {
+          closeStartMenu()
+          switchApp(true)
+        }
       )
 
 
