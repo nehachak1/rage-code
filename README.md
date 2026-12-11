@@ -30,7 +30,7 @@ The core loop combines fast, syntax-heavy typing with urgent replies. A live pro
 
 ### Roles
 
-1. **Jiri:** server-side game loop, WebSockets, code validation, code snippet library, and reply timers.
+1. **Jiri:** server-side game loop, data representation, code snippets, serialization, backend tests
 2. **Anja:** split-screen interface, code editor, key validation, and live progress bars.
 3. **Neha:** messenger, incoming notifications, multiple-choice replies, progress updates, live progress bars, and sabotage message library.
 
