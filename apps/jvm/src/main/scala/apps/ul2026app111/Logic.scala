@@ -7,7 +7,8 @@ import scala.util.Success
 import java.util.Date
 import apps.ul2026app111.Phase
 import apps.ul2026app111.Phase.MainMenu
-class Logic(val config: AppConfig = AppConfigLoader.config) extends StateMachine[Event, State, View] {
+class Logic(val config: AppConfig) extends StateMachine[Event, State, View] {
+  def this() = this(AppConfigLoader.config)
 
   override def appInfo: AppInfo = AppInfo(
     id = "ul2026app111",
