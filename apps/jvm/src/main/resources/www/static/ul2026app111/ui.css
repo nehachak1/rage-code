@@ -420,7 +420,7 @@
 .sabotage-draft {
   box-sizing: border-box;
   padding: 8px;
-  font-family: "Courier New", Courier, monospace;
+  font-family: monospace;
   font-size: 13px;
   line-height: 1.4;
   letter-spacing: 0;
@@ -930,6 +930,7 @@
 /* Character-by-character typing states */
 .char-correct {
   color: #111;
+  font-weight: bold;
 }
 
 .char-wrong {
