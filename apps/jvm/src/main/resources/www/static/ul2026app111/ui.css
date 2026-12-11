@@ -402,12 +402,13 @@
 .sabotage-draft {
   box-sizing: border-box;
   padding: 8px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  font-size: 14px;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 13px;
   line-height: 1.4;
-  letter-spacing: normal;
+  letter-spacing: 0;
   white-space: pre-wrap;
   overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .sabotage-draft-overlay {
@@ -424,14 +425,43 @@
   z-index: 1;
   width: 100%;
   height: 100%;
+  margin: 0;
   border: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
   background: transparent;
   color: transparent;
-  caret-color: #111;
+  caret-color: transparent;
   resize: none;
   outline: none;
 }
 
+.sabotage-draft::-webkit-scrollbar {
+  display: none;
+}
+
+.sabotage-caret {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 1.15em;
+  vertical-align: text-bottom;
+}
+
+.sabotage-editor-box:focus-within .sabotage-caret::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1.5px;
+  background: #111;
+  animation: sabotage-blink 1s steps(1) infinite;
+}
+
+@keyframes sabotage-blink {
+  50% { opacity: 0; }
+}
 .send-button {
   height: 34px;
   min-width: 48px;

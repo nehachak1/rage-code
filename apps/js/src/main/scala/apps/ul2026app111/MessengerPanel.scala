@@ -120,16 +120,39 @@ class MessengerPanel(
       )
     )
 
-  private def renderDraftColors(draft: String, prompt: String): Frag =
+  private def renderDraftColors(draft: String, prompt: String, caretPos: Int =0): Frag =
     val matchingCount = draft.zip(prompt).takeWhile((a, b) => a == b).length
     val correctPart = draft.take(matchingCount)
     val wrongPart = draft.drop(matchingCount)
     val remainingPart = prompt.drop(draft.length)
-    frag(
-      span(cls := "char-correct", correctPart),
-      if wrongPart.nonEmpty then span(cls := "char-wrong", wrongPart) else frag(),
-      span(cls := "char-ghost", remainingPart)
-    )
+    val clampedCaret = caretPos.max(0).min(draft.length)
+    val caretSpan = span(cls:= "sabotage-caret")
+
+    if clampedCaret <= matchingCount then
+      frag(
+        span(cls := "char-correct", correctPart.take(clampedCaret)),
+        caretSpan,
+        span(cls := "char-correct", correctPart.drop(clampedCaret)),
+        if wrongPart.nonEmpty then span(cls := "char-wrong", wrongPart) else frag(),
+        span(cls := "char-ghost", remainingPart)
+      )
+    else
+      val wrongIdx = clampedCaret - matchingCount
+      frag(
+        span(cls := "char-correct", correctPart),
+        if wrongIdx > 0 then span(cls := "char-wrong", wrongPart.take(wrongIdx)) else frag(),
+        caretSpan,
+        if wrongIdx < wrongPart.length then span(cls := "char-wrong", wrongPart.drop(wrongIdx)) else frag(),
+        span(cls := "char-ghost", remainingPart)
+      )
+
+  private def syncOverlay(ta: HTMLTextAreaElement, prompt: String): Unit =
+    Option(org.scalajs.dom.document.getElementById("sabotage-draft-overlay")).foreach { el =>
+      el.innerHTML = ""
+      el.appendChild(renderDraftColors(ta.value, prompt, ta.selectionStart).render)
+      el.asInstanceOf[HTMLElement].scrollTop = ta.scrollTop
+      el.asInstanceOf[HTMLElement].scrollLeft = ta.scrollLeft
+    }
 
   def render(
       playerData: PlayerDataView,
@@ -253,10 +276,12 @@ class MessengerPanel(
         )
       case None =>
         val template = config.templates(templateIndex)
-        val liveDraft = Option(org.scalajs.dom.document.getElementById("sabotage-draft"))
-          .map(_.asInstanceOf[HTMLTextAreaElement].value)
-          .getOrElse(messageDraft)
+        val liveTextarea = Option(org.scalajs.dom.document.getElementById("sabotage-draft"))
+          .map(_.asInstanceOf[HTMLTextAreaElement])
+        val liveDraft = liveTextarea.map(_.value).getOrElse(messageDraft)
+        val liveCaret = liveTextarea.map(_.selectionStart).getOrElse(liveDraft.length)
         messageDraft = liveDraft
+
         val sendButtonClick = onclick := { () =>
           chosenTarget.foreach { player =>
             nextChallengeId += 1
@@ -310,7 +335,7 @@ class MessengerPanel(
                 div(
                   id := "sabotage-draft-overlay",
                   cls := "sabotage-draft-overlay",
-                  renderDraftColors(messageDraft, template.prompt)
+                  renderDraftColors(messageDraft, template.prompt, liveCaret)
                 ),
               textarea(
                 id := "sabotage-draft",
@@ -323,16 +348,26 @@ class MessengerPanel(
                   messageDraft = ta.value
                   Option(org.scalajs.dom.document.getElementById("send-sabotage"))
                     .foreach(_.asInstanceOf[HTMLButtonElement].disabled = messageDraft != template.prompt)
-                  Option(org.scalajs.dom.document.getElementById("sabotage-draft-overlay")).foreach { el =>
-                    el.innerHTML = ""
-                    el.appendChild(renderDraftColors(messageDraft, template.prompt).render)
-                    el.asInstanceOf[HTMLElement].scrollTop = ta.scrollTop
-                    el.asInstanceOf[HTMLElement].scrollLeft = ta.scrollLeft
-                  }
-                }, 
-                liveDraft
-              )
-            ),
+                  syncOverlay(ta, template.prompt)
+                  },
+                  onkeyup := { (e: DomEvent) =>
+                    syncOverlay(e.target.asInstanceOf[HTMLTextAreaElement], template.prompt)
+                  },
+                  onclick := { (e: DomEvent) =>
+                    syncOverlay(e.target.asInstanceOf[HTMLTextAreaElement], template.prompt)
+                  },
+                  onselect := { (e: DomEvent) =>
+                    syncOverlay(e.target.asInstanceOf[HTMLTextAreaElement], template.prompt)
+                  },
+                  onfocus := { (e: DomEvent) =>
+                    syncOverlay(e.target.asInstanceOf[HTMLTextAreaElement], template.prompt)
+                  },
+                  onscroll := { (e: DomEvent) =>
+                    syncOverlay(e.target.asInstanceOf[HTMLTextAreaElement], template.prompt)
+                  },
+                  liveDraft
+                )
+              ),
             sendButton
           )
         )
