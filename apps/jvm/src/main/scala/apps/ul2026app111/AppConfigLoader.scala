@@ -10,7 +10,7 @@ import scala.util.Using
  *  @throws IllegalStateException when stored values are invalid
  */
 object AppConfigLoader:
-  private val configPath = "/www/static/ul2026app111/app-config.json"
+  private val defaultConfigPath = "/www/static/ul2026app111/app-config.json"
   private val requiredLabels = Set(
     "clockAm", "clockPm", "you", "youLead", "leadSuffix", "percentSuffix",
     "targetSelected", "targetInfo", "targetInfoSuffix", "noOtherPlayer", "senderSays",
@@ -27,7 +27,9 @@ object AppConfigLoader:
     "lobbyBrandMark", "lobbyStatusIcon", "notReadyButton", "errorStartRequirements"
   )
 
-  val config: AppConfig =
+  val config: AppConfig = loadConfigFromPath(defaultConfigPath)
+
+  def loadConfigFromPath(configPath: String) =  
     val configStream = Option(getClass.getResourceAsStream(configPath))
       .getOrElse(throw IllegalStateException(s"App configuration not found: $configPath"))
     val contents = Using.resource(Source.fromInputStream(configStream))(_.mkString)

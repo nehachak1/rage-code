@@ -7,24 +7,24 @@ import scala.util.Success
 import java.util.Date
 import apps.ul2026app111.Phase
 import apps.ul2026app111.Phase.MainMenu
-class Logic extends StateMachine[Event, State, View] {
+class Logic(val config: AppConfig = AppConfigLoader.config) extends StateMachine[Event, State, View] {
 
   override def appInfo: AppInfo = AppInfo(
     id = "ul2026app111",
-    name = AppConfigLoader.config.appName,
-    description = AppConfigLoader.config.appDescription,
-    year = AppConfigLoader.config.year
+    name = config.appName,
+    description = config.appDescription,
+    year = config.year
   )
 
   override def wire: AppWire[Event, View] = Wire 
 
-  val codeSnippetSelector = CodeSnippetSelector(AppConfigLoader.config.codeSnippetsNum)
+  val codeSnippetSelector = CodeSnippetSelector(config.codeSnippetsNum)
 
   /** Builds a fresh game state for distinct players within the configured limits.
     * Every player's line and score start at zero, and all players share one
     * newly selected snippet.
     */
-  def newInGameState(players: Seq[UserId], config: AppConfig = AppConfigLoader.config): State =
+  def newInGameState(players: Seq[UserId], config: AppConfig = config): State =
     require(players.distinct.size == players.size, "Players must be unique")
     require(players.size >= config.minimumPlayers, "Not enough players")
     require(players.size <= config.maximumPlayers, "Too many players")
@@ -53,7 +53,7 @@ class Logic extends StateMachine[Event, State, View] {
     }
 
   /** Initializes a lobby for the clients supplied by the webapp framework. */
-  override def init(clients: Seq[UserId]): State = mainMenuState(clients, AppConfigLoader.config)
+  override def init(clients: Seq[UserId]): State = mainMenuState(clients, config)
 
 
   /** Applies lobby readiness and start requests. Starting is allowed only
