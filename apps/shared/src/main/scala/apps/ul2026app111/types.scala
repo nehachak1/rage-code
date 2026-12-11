@@ -173,7 +173,7 @@ case class PlayerData(
 )
 
 /** Per-player data safe to include in that player's client view.
-  * A player's view contains only their own challenges and line index.
+  * A player's view contains only their own challenges, line index and whether they have an outgoing challenge
   */
 case class PlayerDataView(
     challenges: List[ChallengeView],
