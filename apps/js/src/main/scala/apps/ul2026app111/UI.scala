@@ -139,6 +139,7 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
 
   private def switchApp(openMessenger: Boolean): Unit =
     showMessenger = openMessenger
+    startMenuVisible = false
     if openMessenger then restoreWindow()
     lastInGameView.foreach{ case (pData, gData, cfg)=>
       Option(org.scalajs.dom.document.getElementById("ingame-root")).foreach {root =>
@@ -148,48 +149,121 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
     }
     if !openMessenger then editorPanel.focusEditor()
 
-  private def renderInGame(playerData: PlayerDataView, globalData: GlobalData, config: AppConfigView): Frag=
-    val isFirstRender = lastInGameView.isEmpty
-    lastInGameView = Some((playerData, globalData, config))
-    playerData.challenges.headOption match
-      case Some(challenge) => scheduleChallengeTimeout(challenge, config)
-      case None => clearChallengeTimers()
 
-    if isFirstRender && !showMessenger then
-      org.scalajs.dom.window.setTimeout(()=> editorPanel.focusEditor(), 0)
-    
-    if showMessenger then
+  private def renderTaskbar(
+        config: AppConfigView,
+        isEditorActive: Boolean,
+        challenges: List[ChallengeView],
+        onEditorClick: () => Unit,
+        onMessagesClick: () => Unit
+    ): Frag =
+      val messageCount = challenges.length
+      val messagesLabel =
+        if messageCount > 0 then
+          formatLabel(config, "messagesWithCount", "count" -> messageCount.toString)
+        else
+          label(config, "messagesButton")
+
+      val remainingSeconds = challenges.headOption.map { c =>
+        math.max(0, math.ceil((c.timeDue.getTime - System.currentTimeMillis()).toDouble / 1000).toInt)
+      }
+
+      val trayContent = remainingSeconds match
+        case Some(secs) =>
+          div(
+            cls := "taskbar-warning-tray",
+            span(s"${label(config, "incomingTitleIcon")} "),
+            span(id := "challenge-countdown", secs.toString)
+          )
+        case None =>
+          div(id := "desktop-clock", cls := "desktop-clock", clockText(config))
+
+      val editorTabClasses =
+        if isEditorActive then "editor-tab is-active" else "editor-tab"
+
+      val messagesTabClasses =
+        List(
+          Some("messages-tab"),
+          Option.when(!isEditorActive)("is-active"),
+          Option.when(messageCount > 0)("has-alert")
+        ).flatten.mkString(" ")
+
+      div(
+        cls := "taskbar",
+        button(
+          cls := "taskbar-button",
+          label(config, "startButton"),
+          onclick := { () => toggleStartMenu() }
+        ),
+        button(
+          cls := editorTabClasses,
+          label(config, "editorButton"),
+          onclick := { () => onEditorClick() }
+        ),
+        button(
+          cls := messagesTabClasses,
+          messagesLabel,
+          onclick := { () => onMessagesClick() }
+        ),
+        trayContent,
+        div(
+          id := "start-menu",
+          cls := (if startMenuVisible then "start-menu is-open" else "start-menu"),
+          button(
+            cls := "start-menu-button",
+            label(config, "openMessages"),
+            onclick := { () =>
+              closeStartMenu()
+              switchApp(true)
+            }
+          )
+        )
+      )
+
+  private def renderInGame(
+        playerData: PlayerDataView,
+        globalData: GlobalData,
+        config: AppConfigView
+    ): Frag =
+      val isFirstRender = lastInGameView.isEmpty
+      lastInGameView = Some((playerData, globalData, config))
       ensureClock(config)
-      messengerPanel.render(
-        playerData = playerData,
-        globalData = globalData,
+
+      playerData.challenges.headOption match
+        case Some(challenge) => scheduleChallengeTimeout(challenge, config)
+        case None => clearChallengeTimers()
+
+      if isFirstRender && !showMessenger then
+        org.scalajs.dom.window.setTimeout(() => editorPanel.focusEditor(), 0)
+
+      val taskbar = renderTaskbar(
         config = config,
-        maximized = maximized,
-        minimized = minimized,
-        startMenuVisible = startMenuVisible,
-        clockText = clockText(config),
-        onMinimize = () => setMinimized(),
-        onToggleMaximized = () => toggleMaximized(),
-        onToggleStartMenu = () => toggleStartMenu(),
-        onSwitchToEditor = () => switchApp(false),
-        onRestoreWindow = () => restoreWindow(),
-        onCloseStartMenu = () => closeStartMenu()
+        isEditorActive = !showMessenger,
+        challenges = playerData.challenges,
+        onEditorClick = () => if showMessenger then switchApp(false) else editorPanel.focusEditor(),
+        onMessagesClick = () => if showMessenger then restoreWindow() else switchApp(true)
       )
-    else 
-      editorPanel.render(
-        playerData = playerData,
-        globalData = globalData,
-        config = config,
-        scoreBars = ScoreboardPanel.render(userId, globalData.progress, globalData.text, config),
-        clockText= clockText(config),
-        onOpenMessenger = () => switchApp(true),
-        startMenuVisible = startMenuVisible,
-        onToggleStartMenu = () => toggleStartMenu(),
-        onOpenMessagesFromStartMenu = () => {
-          closeStartMenu()
-          switchApp(true)
-        }
-      )
+
+      if showMessenger then
+        messengerPanel.render(
+          playerData = playerData,
+          globalData = globalData,
+          config = config,
+          maximized = maximized,
+          minimized = minimized,
+          taskbar = taskbar,
+          onMinimize = () => setMinimized(),
+          onToggleMaximized = () => toggleMaximized()
+        )
+      else
+        editorPanel.render(
+          playerData = playerData,
+          globalData = globalData,
+          config = config,
+          taskbar = taskbar,
+          onOpenMessenger = () => switchApp(true)
+        )
+
 
 
   override protected def render(userId: UserId, view: View): Frag =

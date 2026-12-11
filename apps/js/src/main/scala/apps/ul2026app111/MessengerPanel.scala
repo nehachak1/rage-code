@@ -31,19 +31,13 @@ class MessengerPanel(
   private def windowFrame(
       title: String,
       content: Frag,
-      messageCount: Int,
       config: AppConfigView,
       incomingMessage: Boolean,
       maximized: Boolean,
       minimized: Boolean,
-      startMenuVisible: Boolean,
-      clockText: String,
+      taskbar: Frag,
       onMinimize: () => Unit,
-      onToggleMaximized: () => Unit,
-      onToggleStartMenu: () => Unit,
-      onSwitchToEditor: () => Unit,
-      onRestoreWindow: () => Unit,
-      onCloseStartMenu: () => Unit
+      onToggleMaximized: () => Unit
   ): Frag =
     val windowClasses =
       List(
@@ -51,9 +45,6 @@ class MessengerPanel(
         Option.when(maximized)("is-maximized"),
         Option.when(minimized)("is-minimized")
       ).flatten.mkString(" ")
-    val messagesLabel =
-      if messageCount > 0 then formatLabel(config, "messagesWithCount", "count" -> messageCount.toString)
-      else label(config, "messagesButton")
     div(
       id := "messenger-window",
       cls := windowClasses,
@@ -70,53 +61,14 @@ class MessengerPanel(
             ),
             div(
               cls := "window-controls",
-              button(
-                cls := "window-control",
-                label(config, "minimizeButton"),
-                onclick := { () => onMinimize() }
-              ),
-              button(
-                cls := "window-control",
-                label(config, "maximizeButton"),
-                onclick := { () => onToggleMaximized() }
-              ),
-              button(
-                cls := "window-control",
-                label(config, "closeButton"),
-                onclick := { () => onMinimize() }
-              )
+              button(cls := "window-control", label(config, "minimizeButton"), onclick := { () => onMinimize() }),
+              button(cls := "window-control", label(config, "maximizeButton"), onclick := { () => onToggleMaximized() }),
+              button(cls := "window-control", label(config, "closeButton"), onclick := { () => onMinimize() })
             )
           ),
           div(cls := "messenger-content", content)
         ),
-        div(
-          cls := "taskbar",
-          button(
-            cls := "taskbar-button",
-            label(config, "startButton"),
-            onclick := { () => onToggleStartMenu() }
-          ),
-          button(
-            cls := "editor-tab",
-            label(config, "editorButton"),
-            onclick := { () => onSwitchToEditor() }
-          ),
-          button(
-            cls := "messages-tab",
-            messagesLabel,
-            onclick := { () => onRestoreWindow() }
-          ),
-          div(id := "desktop-clock", cls := "desktop-clock", clockText),
-          div(
-            id := "start-menu",
-            cls := (if startMenuVisible then "start-menu is-open" else "start-menu"),
-            button(
-              cls := "start-menu-button",
-              label(config, "openMessages"),
-              onclick := { () => onCloseStartMenu() }
-            )
-          )
-        )
+        taskbar
       )
     )
 
@@ -160,14 +112,9 @@ class MessengerPanel(
       config: AppConfigView,
       maximized: Boolean,
       minimized: Boolean,
-      startMenuVisible: Boolean,
-      clockText: String,
+      taskbar: Frag,
       onMinimize: () => Unit,
-      onToggleMaximized: () => Unit,
-      onToggleStartMenu: () => Unit,
-      onSwitchToEditor: () => Unit,
-      onRestoreWindow: () => Unit,
-      onCloseStartMenu: () => Unit
+      onToggleMaximized: () => Unit
   ): Frag =
     val players = globalData.progress.keys.toSeq.filterNot(_ == userId)
     if selectedTarget.isEmpty && players.nonEmpty then selectedTarget = Some(players.head)
@@ -388,28 +335,18 @@ class MessengerPanel(
       ),
       messageContent,
       if incoming.isEmpty then
-        div(
-          cls := "progress-panel",
-          div(cls := "progress-heading", label(config, "progress")),
-          ScoreboardPanel.render(userId, globalData.progress, globalData.text, config)
-        )
+        ScoreboardPanel.render(userId, globalData.progress, globalData.text, config)
       else frag()
     )
 
     windowFrame(
       title,
       content,
-      playerData.challenges.length,
-      config,
-      incoming.nonEmpty,
-      maximized,
-      minimized,
-      startMenuVisible,
-      clockText,
-      onMinimize,
-      onToggleMaximized,
-      onToggleStartMenu,
-      onSwitchToEditor,
-      onRestoreWindow,
-      onCloseStartMenu
+      config = config,
+      incomingMessage = incoming.isDefined,
+      maximized = maximized,
+      minimized = minimized,
+      taskbar = taskbar,
+      onMinimize = onMinimize,
+      onToggleMaximized = onToggleMaximized
     )

@@ -26,7 +26,7 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
         val ghostPart = target.drop(typed.length)
         (correctPart, wrongPart, ghostPart)
     }.ensuring{case (correct, wrong, ghost)=>
-        correct.length + wrong.length == typed.length
+        correct.length + wrong.length == typed.length &&
         correct.length + ghost.length <= target.length
     }
     
@@ -112,111 +112,67 @@ class EditorPanel(userId: UserId, sendEvent: Event => Unit):
         playerData: PlayerDataView,
         globalData: GlobalData,
         config: AppConfigView,
-        scoreBars: Frag,
-        clockText: String,
-        onOpenMessenger: () => Unit,
-        startMenuVisible: Boolean,
-        onToggleStartMenu: () => Unit,
-        onOpenMessagesFromStartMenu: () => Unit
+        taskbar: Frag,
+        onOpenMessenger: () => Unit
     ): Frag = 
         syncWithServer(playerData.currentLine)
 
         val incoming = playerData.challenges.headOption
-        val messageCount = playerData.challenges.length
-        val messagesLabel = 
-            if messageCount > 0 then
-                config.labels("messagesWithCount").replace("{count}", messageCount.toString)
-            else 
-                config.labels("messagesButton")
-
-        val remainingSeconds = incoming.map{ c => 
-            math.max(0, math.ceil((c.timeDue.getTime-System.currentTimeMillis()).toDouble/1000).toInt)
-            }
-        val trayContent = remainingSeconds match
-            case Some(secs) =>
-                div(
-                    cls:= "taskbar-warning-tray",
-                    span(s"${config.labels("incomingTitleIcon")} "),
-                    span(id:= "challenge-countdown", secs.toString)
-                )
-            case None => div(id := "desktop-clock", cls:= "desktop-clock", clockText)
-
+    
         div(
             cls:= "desktop-shell",
             div(
-                cls:= "split-workspace",
+                cls:= "messenger-window-inner",
                 div(
-                    id:= "code-editor-window",
-                    cls:= "editor-window",
-                    tabindex:= 0,
-                    onkeydown:= { (e: KeyboardEvent) => handleKeyDown(e, globalData, playerData)},
+                    cls:= "messenger-titlebar is-send",
+                    div(cls:= "window-title", "CodeEditor.exe - [snippet.code]"),
                     div(
-                        cls:= "editor-titlebar",
-                        div(cls:= "window-title", "CodeEditor.exe - [snippet.code]"),
+                        cls:= "window-controls",
+                        button(cls:= "window-control", config.labels("minimizeButton")),
+                        button(cls:= "window-control", config.labels("maximizeButton")),
+                        button(cls:= "window-control", config.labels("closeButton"))
+                    )
+                ),
+                div(
+                    cls:= "messenger-content",
+                    div(
+                        id:= "code-editor-window",
+                        cls:= "editor-main",
+                        tabindex:= 0,
+                        onkeydown:= { (e: KeyboardEvent) => handleKeyDown(e, globalData, playerData) },
                         div(
-                            cls:= "window-controls",
-                            button(cls:= "window-control", config.labels("minimizeButton")),
-                            button(cls:= "window-control", config.labels("maximizeButton")),
-                            button(cls:="window-control", config.labels("closeButton"))
-                        ) 
+                            cls:= "editor-menubar",
+                            span("File"), span("Edit"), span("View"), span("Help")
+                        ),
+                        div(
+                            cls:= "editor-body",
+                            onclick:= { () => focusEditor() },
+                            renderCodelines(globalData, playerData)
+                        )
                     ),
-                    div(
-                        cls:= "editor-menubar",
-                        span("File"), span("Edit"), span ("View"), span("Help")
-                    ),
-                    div(
-                        cls:= "editor-body",
-                        onclick:={()=> focusEditor()},
-                        renderCodelines(globalData, playerData)
-                    )
-                ),
-                div(
-                    cls:= "editor-sidebar",
-                    div(cls:= "sidebar-scoreboard", scoreBars),
-                    incoming match
-                        case Some(challenge) => 
-                            button(
-                                cls:= "incoming-alert-card",
-                                `type` := "button",
-                                onclick:= {()=> onOpenMessenger()},
-                                div(cls := "incoming-alert-title", "You got a text!"),
-                                div(
-                                    cls:= "incoming-alert-body",
-                                    b(challenge.sender),
-                                    " — Click here to reply before time runs out!"
+                    ScoreboardPanel.render(
+                        userId,
+                        globalData.progress,
+                        globalData.text,
+                        config,
+                        footer = incoming match
+                            case Some(challenge) =>
+                                button(
+                                    cls:= "incoming-alert-card",
+                                    `type` := "button",
+                                    onclick:= { () => onOpenMessenger() },
+                                    div(cls:= "incoming-alert-title", "You got a text!"),
+                                    div(
+                                        cls:= "incoming-alert-body",
+                                        b(challenge.sender),
+                                        " — Click here to reply before time runs out!"
+                                    )
                                 )
-                            )
-                        case None =>frag()
-                )
-            ), 
-            div(
-                cls:= "taskbar",
-                button(
-                    cls:= "taskbar-button",
-                    config.labels("startButton"),
-                    onclick:= {()=> onToggleStartMenu()}
-                ),
-                button(
-                    cls:= "editor-tab is-active",
-                    config.labels("editorButton"),
-                    onclick:= {() => focusEditor()}
-                ),
-                button(
-                    cls := (if messageCount > 0 then "messages-tab has-alert" else "messages-tab"),
-                    messagesLabel,
-                    onclick:= {()=> onOpenMessenger()}
-                ),
-                trayContent,
-                div(
-                    id := "start-menu",
-                    cls := (if startMenuVisible then "start-menu is-open" else "start-menu"),
-                    button(
-                        cls := "start-menu-button",
-                        config.labels("openMessages"),
-                        onclick := {()=> onOpenMessagesFromStartMenu()}
+                            case None => frag()
                     )
                 )
-            )
+            ),
+            taskbar
 
         )
     

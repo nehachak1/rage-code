@@ -1,7 +1,10 @@
-.messenger-window {
+.messenger-window,
+.desktop-shell {
   position: relative;
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
   width: min(96vw, 1500px);
   height: min(850px, calc(100vh - 280px));
   min-height: 460px;
@@ -99,7 +102,7 @@
   gap: 5px;
   box-sizing: border-box;
   margin-top: 4px;
-  padding: 2px 4px;
+  padding: 3px 5px;
   border: 2px outset #eee;
   background: #c5c5c5;
 }
@@ -107,31 +110,42 @@
 .taskbar-button,
 .editor-tab,
 .messages-tab,
-.desktop-clock {
-  padding: 4px 8px;
+.desktop-clock,
+.taskbar-warning-tray{
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 8px;
   border: 2px outset #eee;
   background: #ddd;
+  color: #111;
+  font: 14px Arial, sans-serif;
+  line-height: 1;
 }
 
-.taskbar-button {
-  font-weight: bold;
-  cursor: pointer;
-}
+.taskbar-button { font-weight: bold; cursor: pointer; }
+.editor-tab, .messages-tab { width: 155px; cursor: pointer; }
 
-.editor-tab,
-.messages-tab {
-  width: 155px;
-}
-
-.messages-tab {
+.editor-tab.is-active,
+.messages-tab.is-active {
   border-style: inset;
   background: #eee;
   font-weight: bold;
+  cursor: default;
 }
 
-.desktop-clock {
+.desktop-clock,
+.taskbar-warning-tray {
   margin-left: auto;
   border-style: inset;
+}
+
+.taskbar-warning-tray {
+  background: #fff3cd;
+  color: #8c1d0d;
+  font-weight: bold;
 }
 
 .start-menu {
@@ -224,6 +238,8 @@
 }
 
 .progress-panel {
+  display: flex;
+  flex-direction: column;
   width: 22%;
   min-width: 200px;
   max-width: 340px;
@@ -236,7 +252,8 @@
 }
 
 .scoreboard {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   box-sizing: border-box;
   padding: 16px 12px;
   overflow: auto;
@@ -349,6 +366,14 @@
   font-size: 14px;
   line-height: 1.3;
 }
+.pending-challenge {
+  margin: 18px;
+  padding: 12px 14px;
+  border: 2px inset #ddd;
+  background: #eee;
+  font-size: 14px;
+  font-weight: bold;
+}
 
 .send-panel {
   position: absolute;
@@ -368,13 +393,6 @@
   font-weight: bold;
 }
 
-.sabotage-prompt {
-  margin-bottom: 6px;
-  font: 14px monospace;
-}
-
-
-.sabotage-prompt,
 .message-body {
   user-select: none;
   -webkit-user-select: none;
@@ -862,54 +880,25 @@
 
 /* --- Split-Screen Code Editor & Desktop Shell --- */
 
-.desktop-shell {
-  position: relative;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  width: min(96vw, 1500px);
-  height: min(850px, calc(100vh - 280px));
-  min-height: 460px;
-  box-sizing: border-box;
-  margin: 16px 0;
-  padding: 4px;
-  border: 4px solid #4b7f80;
-  background: #c0c0c0;
-  box-shadow: 0 0 0 2px #333;
-  color: #111;
-  font: 16px Arial, sans-serif;
-}
 
-.split-workspace {
-  display: flex;
-  min-height: 0;
+.desktop-shell > .messenger-window-inner {
   flex: 1;
-  gap: 6px;
+  min-height: 0;
+  height: auto;
 }
 
-.editor-window {
+.editor-main {
   display: flex;
   min-width: 0;
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  border: 2px solid #fff;
-  box-shadow: inset 0 0 0 2px #666;
-  background: #c0c0c0;
+  background: white;
+  outline: none;
 }
 
-.editor-titlebar {
-  display: flex;
-  height: 34px;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  box-sizing: border-box;
-  padding: 0 8px;
-  background: linear-gradient(90deg, #17177f, #4c83c5);
-  color: white;
-  font-weight: bold;
+.editor-main .editor-body {
+  border: 0;
 }
 
 .editor-body,
@@ -937,13 +926,6 @@
   padding: 1px 4px;
 }
 
-.code-line.is-current {
-  background: #eef3fb;
-}
-
-.code-line.is-done {
-  opacity: 0.75;
-}
 
 /* Character-by-character typing states */
 .char-correct {
@@ -961,17 +943,6 @@
 }
 
 /* Right-hand progress sidebar in Editor view */
-.editor-sidebar {
-  display: flex;
-  width: 24%;
-  min-width: 210px;
-  max-width: 340px;
-  flex: none;
-  flex-direction: column;
-  box-sizing: border-box;
-  border: 2px solid #777;
-  background: #c0c0c0;
-}
 
 .incoming-alert-card {
   display: block;
@@ -1008,28 +979,13 @@
 }
 
 /* Flip active taskbar tab styling when in Editor view */
-.desktop-shell .editor-tab {
-  border-style: inset;
-  background: #eee;
-  font-weight: bold;
-}
-
-.desktop-shell .messages-tab {
-  border-style: outset;
-  background: #ddd;
-  font-weight: normal;
-  cursor: pointer;
-}
 
 @media (max-width: 760px) {
-  .desktop-shell {
-    width: 98vw;
-    height: calc(100vh - 220px);
-    min-height: 400px;
-  }
-
-  .editor-sidebar {
-    display: none;
+.messenger-window,
+.desktop-shell {
+  width: 98vw;
+  height: calc(100vh - 220px);
+  min-height: 400px;
   }
 }
 
