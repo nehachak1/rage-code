@@ -17,7 +17,7 @@ class Tests extends WebappSuite[Event, State, View]:
 
   private val players = USER_IDS
 
-  // Start a game through the same lobby events used by real players.
+  // Start a game through the same lobby events used by real players
   private def startGame(): State =
     var state = sm.init(players)
 
@@ -37,7 +37,7 @@ class Tests extends WebappSuite[Event, State, View]:
       )
     )
 
-  // Submit the next lines of the actual snippet, using normal game events.
+  // Simulate submiting correct lines from player
   private def submitLines(
       initialState: State,
       player: UserId,
@@ -65,6 +65,7 @@ class Tests extends WebappSuite[Event, State, View]:
 
     state
 
+  //extract global code snippet from state that is InGame
   private def gameText(state: State): List[String] =
     state match
       case Phase.InGame(_, globalData, _) => globalData.text
@@ -87,6 +88,21 @@ class Tests extends WebappSuite[Event, State, View]:
       )
     )
 
+  private def trySendChallenge(
+      state: State,
+      sender: UserId,
+      target: UserId,
+      messageId: Int
+  ): Try[Seq[Action[Phase]]] =
+    val prompt = testConfig.templates.head.prompt
+
+    sm.transition(state)(
+        sender,
+        Event.InGame(
+          InGameEvent.ChallengeAttempt(target, messageId, prompt)
+        )
+    )
+
   private def playerData(state: State): Map[UserId, PlayerData] =
     state match
       case Phase.InGame(data, _, _) => data
@@ -97,10 +113,6 @@ class Tests extends WebappSuite[Event, State, View]:
       case Phase.InGame(_, data, _) => data
       case _ => fail("Expected InGame")
 
-
-  // ------------------------------------------------------------
-  // Lobby and game initialization
-  // ------------------------------------------------------------
 
   test("initial state has all players not ready"):
     sm.init(players) match
@@ -142,10 +154,6 @@ class Tests extends WebappSuite[Event, State, View]:
       case other =>
         fail(s"Expected InGame, got $other")
 
-
-  // ------------------------------------------------------------
-  // Typing
-  // ------------------------------------------------------------
 
   test("submitting the correct line advances progress"):
     val initial = startGame()
@@ -199,10 +207,6 @@ class Tests extends WebappSuite[Event, State, View]:
       case other =>
         fail(s"Expected GameOver, got $other")
 
-
-  // ------------------------------------------------------------
-  // Challenges
-  // ------------------------------------------------------------
 
   test("challenge attempt registers a challenge for the target"):
     val initial = startGame()
@@ -307,7 +311,7 @@ class Tests extends WebappSuite[Event, State, View]:
     state = submitLines(state, UID2, 2)
 
     state = sendChallenge(state, UID0, UID1, 10)
-    state = sendChallenge(state, UID0, UID2, 11)
+    state = sendChallenge(state, UID1, UID2, 11)
 
     val lines = gameText(state)
     val score1 = globalData(state).progress(UID1)
@@ -345,11 +349,28 @@ class Tests extends WebappSuite[Event, State, View]:
       score2 - lines(1).length
     )
 
+  test("Player cannot send a challenge before the previous one is resolved"):
+    var state = startGame()
 
-  // ------------------------------------------------------------
-  // Game over
-  // ------------------------------------------------------------
+    state = submitLines(state, UID1, 2)
+    state = submitLines(state, UID2, 2)
 
+    state = sendChallenge(state, UID0, UID1, 10)
+    assertFailure(trySendChallenge(state, UID0, UID1, 11)) // Cannot send a challenge to the same player twice before resolved
+    assertFailure(trySendChallenge(state, UID0, UID2, 12)) // Cannot send a challenge to different player when before resolved
+    state = sendChallenge(state, UID1, UID2, 13)  // Other player can send a challenge
+    Thread.sleep(50)
+
+    state = assertSingleRender(
+      sm.transition(state)(
+        UID1,
+        Event.InGame(
+          InGameEvent.ChallengeTimeout(10)
+        )
+      )
+    )
+    state = sendChallenge(state, UID0, UID1, 14) //Player can send a challenge again after timeout
+    
   test("playing again returns players to the lobby"):
     val initial = startGame()
     val lines = gameText(initial)
@@ -378,10 +399,6 @@ class Tests extends WebappSuite[Event, State, View]:
       case other =>
         fail(s"Expected MainMenu, got $other")
 
-
-  // ------------------------------------------------------------
-  // Wire formats
-  // ------------------------------------------------------------
 
   test("all event variants survive wire encoding and decoding"):
     val events = List(
